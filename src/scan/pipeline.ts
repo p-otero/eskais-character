@@ -26,7 +26,7 @@ import { ScanError } from "./errors.ts"
 import { createBodyFeatureModel, fitBody, type BodyCalibration } from "./fit-body.ts"
 import { fitFace, type FaceLandmarkMap } from "./fit-face.ts"
 import { pickHair } from "./hair-pick.ts"
-import { fetchPinned, type AssetUrls } from "./loader.ts"
+import { fetchPinned, type AssetUrls, type FetchOptions } from "./loader.ts"
 import { downsampleMask } from "./mask.ts"
 import { bodyFeatureNames, measureBody } from "./measure-body.ts"
 import { alignedFaceShape, predictLinear, type FacePrior, type LinearPrior } from "./priors.ts"
@@ -44,9 +44,15 @@ export class ScanCancelled extends Error {
 
 let modelPromise: Promise<AnnyModel> | undefined
 
-export function loadModel(urls: AssetUrls, signal?: AbortSignal): Promise<AnnyModel> {
-  modelPromise ??= fetchPinned("annyModel", urls, signal).then((buffer) => parseAnny(buffer, manifest as AnnyManifest))
+export function loadModel(urls: AssetUrls, options: FetchOptions = {}): Promise<AnnyModel> {
+  modelPromise ??= fetchPinned("annyModel", urls, options).then((buffer) => parseAnny(buffer, manifest as AnnyManifest))
   return modelPromise
+}
+
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
 }
 
 function readPixels(image: ImageBitmap) {
@@ -94,12 +100,14 @@ export async function runScan(
   const timings: Partial<Record<ScanStage, number>> = {}
   let stageStart = 0
   let currentStage: ScanStage | undefined
-  const stage = (next: ScanStage | null) => {
+  const stage = async (next: ScanStage | null) => {
     if (currentStage) {
       const ms = performance.now() - stageStart
       timings[currentStage] = ms
       context.emit({ type: "stage", stage: currentStage, ms })
     }
+    // The stages themselves are synchronous: a cancel message is only read when the worker's event loop turns.
+    await nextTask()
     if (context.cancelled()) throw new ScanCancelled("The scan was cancelled.")
     currentStage = next ?? undefined
     stageStart = performance.now()
@@ -108,7 +116,7 @@ export async function runScan(
   const warnings: string[] = []
   const look = resolveLook(request.look)
 
-  stage("detect-face")
+  await stage("detect-face")
   const face = detectors.detectFace(request.face)
   if (!face) throw new ScanError("no-face", "No face found in the face photo.")
   const faceLandmarks = points2d(face.landmarks, 3)
@@ -119,14 +127,14 @@ export async function runScan(
   const faceMask = detectors.detectBody(request.face)?.mask
   if (faceMask) emitMask(context, "face", faceMask)
 
-  stage("colors")
+  await stage("colors")
   const sampled = sampleFaceColors(readPixels(request.face), face.landmarks)
   request.face.close()
   const colors = characterColors(sampled)
 
   let measured: ReturnType<typeof measureBody> = null
   if (request.body) {
-    stage("detect-body")
+    await stage("detect-body")
     const body = detectors.detectBody(request.body)
     request.body.close()
     if (!body) warnings.push("No body found in the body photo; the body keeps average proportions.")
@@ -141,7 +149,7 @@ export async function runScan(
     }
   }
 
-  stage("export")
+  await stage("export")
   const targetNames = morphTargetNames(model)
   const base = writeCharacterGlb({
     model,
@@ -160,7 +168,7 @@ export async function runScan(
   const stature = request.hints.heightCm ? request.hints.heightCm / 100 : undefined
   let bodyQuality: number | null = null
   if (measured) {
-    stage("fit-body")
+    await stage("fit-body")
     const bodyPrior = bodyPriorData as LinearPrior
     const features = measured.features
     const prior = {
@@ -189,7 +197,7 @@ export async function runScan(
   }
   const body = bodyCoefficients(model, phenotype)
 
-  stage("fit-face")
+  await stage("fit-face")
   const facePrior = facePriorData as FacePrior
   const priorFace = predictLinear(
     facePrior,
@@ -207,10 +215,10 @@ export async function runScan(
   })
   if (faceFit.rmsMm > 4) warnings.push("The face fit is loose; a frontal, evenly lit face photo works best.")
 
-  stage("hair")
+  await stage("hair")
   const style = hairStyle(pickHair(sampled))
 
-  stage("export")
+  await stage("export")
   const character = exportCharacter(model, {
     params: {
       phenotype,
@@ -227,7 +235,7 @@ export async function runScan(
     look,
     quality: { face: Math.max(0, Math.min(1, 1 - faceFit.rmsMm / 8)), body: bodyQuality, warnings },
   })
-  stage(null)
+  await stage(null)
   context.emit({ type: "progress", value: 1, weights: character.weights.slice() })
   context.emit({ type: "done", character }, [character.glb.buffer])
 }

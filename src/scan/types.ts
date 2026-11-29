@@ -86,7 +86,12 @@ export interface Character {
 export type { ScanErrorCode }
 
 export type ScanEvent =
-  /** A stage started (ms omitted) or finished (ms is its duration). */
+  /**
+   * Models downloading (or coming from the HTTP cache) before the first scan, between the "load" stage's start and end:
+   * bytes after decompression, of everything the scan needs.
+   */
+  | { type: "download"; loaded: number; total: number }
+  /** A stage started (ms omitted) or finished (ms is its duration). "load" only happens when the engine isn't loaded. */
   | { type: "stage"; stage: ScanStage; ms?: number }
   /**
    * Landmarks for the UI to light up: x, y pairs normalised to the original photo (x by its width, y by its height;

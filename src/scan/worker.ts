@@ -1,7 +1,8 @@
 // The scan worker: MediaPipe, fitting, colour sampling and GLB export all run here, off the main thread. Input bitmaps
 // are closed as soon as their stage is done; nothing derived from pixels leaves except landmarks and the character.
 
-import { createDetectors, type Detectors } from "./detect.ts"
+import { pinnedAssets, type AssetId } from "./assets.ts"
+import { createDetectors, requiredAssets, requireWebgl2, type Detectors } from "./detect.ts"
 import { errorCode, errorMessage } from "./errors.ts"
 import { exportCharacter } from "./export.ts"
 import type { AssetUrls } from "./loader.ts"
@@ -24,15 +25,41 @@ function post(message: WorkerResponse, transfer: Transferable[] = []): void {
   scope.postMessage(message, transfer)
 }
 
+/** Totals the assets' bytes and posts them at most every 100 ms, plus the last one. */
+function downloadProgress(required: AssetId[]): (id: AssetId, loaded: number) => void {
+  const received = new Map<AssetId, number>(required.map((id) => [id, 0]))
+  let posted = 0
+  return (id, bytes) => {
+    received.set(id, bytes)
+    let loaded = 0
+    let total = 0
+    for (const [asset, count] of received) {
+      loaded += count
+      total += pinnedAssets[asset].bytes
+    }
+    const now = performance.now()
+    if (loaded < total && now - posted < 100) return
+    posted = now
+    post({ type: "download", loaded, total })
+  }
+}
+
 scope.addEventListener("message", (message) => {
   const request = message.data
   switch (request.type) {
     case "init": {
       const started = performance.now()
       urls = request.urls
-      detectors = createDetectors({ urls, delegate: request.delegate, poseModel: request.poseModel })
+      const download = { onProgress: downloadProgress(requiredAssets(request.poseModel)) }
+      // Nothing is downloaded on a browser that can't scan.
+      detectors = Promise.resolve()
+        .then(requireWebgl2)
+        .then(() => createDetectors({ urls, delegate: request.delegate, poseModel: request.poseModel, download }))
       // Everything a scan needs is downloaded here, so the scan itself never touches the network.
-      Promise.all([detectors, loadModel(urls), loadHairAsset(urls)]).then(
+      const assets = Promise.resolve()
+        .then(requireWebgl2)
+        .then(() => Promise.all([loadModel(urls, download), loadHairAsset(urls, download)]))
+      Promise.all([detectors, assets]).then(
         ([ready]) => post({ type: "ready", delegate: ready.delegate, ms: performance.now() - started }),
         (error: unknown) => post({ type: "init-error", code: errorCode(error), message: errorMessage(error) }),
       )

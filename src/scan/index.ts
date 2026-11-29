@@ -1,7 +1,7 @@
 export { pinnedAssets, assetIds } from "./assets.ts"
 export type { AssetId, PinnedAsset } from "./assets.ts"
 export { createScanEngine } from "./engine.ts"
-export type { ScanEngine, ScanEngineOptions } from "./engine.ts"
+export type { DownloadProgress, LoadOptions, ScanEngine, ScanEngineOptions } from "./engine.ts"
 export { AssetIntegrityError, AssetLoadError } from "./loader.ts"
 export { ScanError, scanErrorCodes } from "./errors.ts"
 export type { AssetUrls } from "./loader.ts"

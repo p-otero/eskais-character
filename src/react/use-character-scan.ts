@@ -16,6 +16,8 @@ export type ScanStatus = "idle" | "scanning" | "done" | "error" | "cancelled"
 export interface CharacterScanState {
   status: ScanStatus
   stage: ScanStage | null
+  /** Models downloading before the first scan; null before and after. Bytes after decompression. */
+  download: { loaded: number; total: number } | null
   /** 0..1. */
   progress: number
   landmarks: { face: Float32Array | null; body: Float32Array | null }
@@ -31,6 +33,7 @@ export interface CharacterScanState {
 export const initialScanState: CharacterScanState = {
   status: "idle",
   stage: null,
+  download: null,
   progress: 0,
   landmarks: { face: null, body: null },
   masks: { face: null, body: null },
@@ -57,12 +60,15 @@ export function reduceScan(state: CharacterScanState, action: Action): Character
     case "error":
       return { ...state, status: "error", error: action.error }
     case "cancelled":
-      return { ...state, status: "cancelled" }
+      return { ...state, status: "cancelled", stage: null, download: null }
     case "event": {
       const { event } = action
       switch (event.type) {
         case "stage":
-          return event.ms === undefined ? { ...state, stage: event.stage } : state
+          if (event.ms === undefined) return { ...state, stage: event.stage }
+          return event.stage === "load" ? { ...state, download: null } : state
+        case "download":
+          return { ...state, download: { loaded: event.loaded, total: event.total } }
         case "mask":
           return {
             ...state,
@@ -75,7 +81,13 @@ export function reduceScan(state: CharacterScanState, action: Action): Character
         case "progress":
           return { ...state, progress: event.value, weights: event.weights }
         case "error":
-          return { ...state, status: "error", stage: null, error: new ScanError(event.error.code, event.error.message) }
+          return {
+            ...state,
+            status: "error",
+            stage: null,
+            download: null,
+            error: new ScanError(event.error.code, event.error.message),
+          }
         case "done":
           return {
             ...state,

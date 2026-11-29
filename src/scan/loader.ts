@@ -7,6 +7,11 @@ export class AssetLoadError extends Error {
   override name = "AssetLoadError"
 }
 
+/** The browser reports it has no connection. */
+export class AssetOfflineError extends AssetLoadError {
+  override name = "AssetOfflineError"
+}
+
 export class AssetIntegrityError extends Error {
   override name = "AssetIntegrityError"
 }
@@ -16,6 +21,12 @@ function hex(buffer: ArrayBuffer): string {
 }
 
 export type AssetUrls = Partial<Record<AssetId, string>>
+
+export interface FetchOptions {
+  signal?: AbortSignal
+  /** Bytes of this asset received so far (decompressed, so they end at the pinned size). */
+  onProgress?: (id: AssetId, loaded: number) => void
+}
 
 /**
  * Whether this code runs in a classic worker. Bundlers differ: Vite and webpack start `new Worker(…, { type: "module" })`
@@ -37,19 +48,42 @@ export function isClassicWorker(): boolean {
  * Fetches a pinned asset from the host's copy when there is one, else from its pinned URL; when the host's copy can't
  * be loaded at all (a bundler that didn't emit it), from the pinned URL. Either way the bytes must match the pin.
  */
-export async function fetchPinned(id: AssetId, urls: AssetUrls, signal?: AbortSignal): Promise<ArrayBuffer> {
+export async function fetchPinned(id: AssetId, urls: AssetUrls, options: FetchOptions = {}): Promise<ArrayBuffer> {
   const pinned = pinnedAssets[id]
   const own = urls[id]
   if (own && own !== pinned.url)
     try {
-      return await fetchFrom(id, own, signal)
+      return await fetchFrom(id, own, options)
     } catch (error) {
       if (!(error instanceof AssetLoadError)) throw error
     }
-  return fetchFrom(id, pinned.url, signal)
+  return fetchFrom(id, pinned.url, options)
 }
 
-async function fetchFrom(id: AssetId, url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+/** The body as it arrives, into one buffer of the pinned size: nothing longer than the pin is kept. */
+async function readBody(id: AssetId, response: Response, onProgress: FetchOptions["onProgress"]): Promise<Uint8Array> {
+  const pinned = pinnedAssets[id]
+  const bytes = new Uint8Array(pinned.bytes)
+  let loaded = 0
+  const reader = response.body?.getReader()
+  if (!reader) return new Uint8Array(await response.arrayBuffer())
+  for (;;) {
+    // oxlint-disable-next-line no-await-in-loop -- chunks arrive in order
+    const { done, value } = await reader.read()
+    if (done) break
+    if (loaded + value.byteLength > pinned.bytes) {
+      // oxlint-disable-next-line no-await-in-loop -- the loop ends here
+      await reader.cancel()
+      throw new AssetIntegrityError(`${id} is larger than its pinned ${String(pinned.bytes)} bytes.`)
+    }
+    bytes.set(value, loaded)
+    loaded += value.byteLength
+    onProgress?.(id, loaded)
+  }
+  return loaded === pinned.bytes ? bytes : bytes.subarray(0, loaded)
+}
+
+async function fetchFrom(id: AssetId, url: string, { signal, onProgress }: FetchOptions): Promise<ArrayBuffer> {
   const pinned = pinnedAssets[id]
   let response: Response
   try {
@@ -62,19 +96,39 @@ async function fetchFrom(id: AssetId, url: string, signal?: AbortSignal): Promis
     })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new AssetLoadError(`Could not load ${id}: the request failed.`)
+    throw failedRequest(id)
   }
   if (!response.ok) throw new AssetLoadError(`Could not load ${id} (${String(response.status)}).`)
-  const bytes = await response.arrayBuffer()
+  // A dev server or a static host that answers a missing file with its index page: not our file, so not a tampered one.
+  if (response.headers.get("content-type")?.startsWith("text/html"))
+    throw new AssetLoadError(`Could not load ${id}: the server answered with a page.`)
+  let bytes: Uint8Array
+  try {
+    bytes = await readBody(id, response, onProgress)
+  } catch (error) {
+    if (signal?.aborted || error instanceof AssetIntegrityError) throw error
+    throw failedRequest(id)
+  }
   if (bytes.byteLength !== pinned.bytes)
     throw new AssetIntegrityError(`${id} is ${String(bytes.byteLength)} bytes; the pin says ${String(pinned.bytes)}.`)
-  const digest = hex(await crypto.subtle.digest("SHA-256", bytes))
+  const digest = hex(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>))
   if (digest !== pinned.sha256) throw new AssetIntegrityError(`${id} does not match its pinned SHA-256.`)
-  return bytes
+  return bytes.buffer as ArrayBuffer
+}
+
+function failedRequest(id: AssetId): AssetLoadError {
+  return navigator.onLine === false
+    ? new AssetOfflineError(`Could not load ${id}: the browser is offline.`)
+    : new AssetLoadError(`Could not load ${id}: the request failed.`)
 }
 
 /** A verified asset as a same-origin blob URL, for MediaPipe's loader, which wants URLs. */
-export async function pinnedBlobUrl(id: AssetId, urls: AssetUrls, type: string, signal?: AbortSignal): Promise<string> {
-  const bytes = await fetchPinned(id, urls, signal)
+export async function pinnedBlobUrl(
+  id: AssetId,
+  urls: AssetUrls,
+  type: string,
+  options: FetchOptions = {},
+): Promise<string> {
+  const bytes = await fetchPinned(id, urls, options)
   return URL.createObjectURL(new Blob([bytes], { type }))
 }

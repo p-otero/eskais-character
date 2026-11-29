@@ -2,6 +2,7 @@
 // which stay in the worker. Only normalised landmark coordinates are ever posted to the UI.
 
 import { FaceLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision"
+import type { AssetId } from "./assets.ts"
 import { CapabilityError } from "./errors.ts"
 
 /** MediaPipe's WasmFileset, which the package declares but does not export. */
@@ -9,7 +10,7 @@ interface WasmFileset {
   wasmLoaderPath: string
   wasmBinaryPath: string
 }
-import { fetchPinned, isClassicWorker, pinnedBlobUrl, type AssetUrls } from "./loader.ts"
+import { fetchPinned, isClassicWorker, pinnedBlobUrl, type AssetUrls, type FetchOptions } from "./loader.ts"
 
 export type Delegate = "CPU" | "GPU"
 
@@ -50,7 +51,20 @@ export interface DetectorOptions {
   urls: AssetUrls
   delegate: Delegate | "auto"
   poseModel: "lite" | "full"
-  signal?: AbortSignal
+  download?: FetchOptions
+}
+
+/** What a scan downloads, for the progress total. The other loader variant is only fetched if this one can't start. */
+export function requiredAssets(poseModel: "lite" | "full"): AssetId[] {
+  return [
+    ...(isClassicWorker()
+      ? (["mediapipeLoaderClassic", "mediapipeWasmClassic"] as const)
+      : (["mediapipeLoader", "mediapipeWasm"] as const)),
+    "faceLandmarker",
+    poseModel === "full" ? "poseLandmarkerFull" : "poseLandmarkerLite",
+    "annyModel",
+    "hairModel",
+  ]
 }
 
 interface Wasm {
@@ -92,7 +106,11 @@ async function create(wasm: Wasm, urls: string[], face: Uint8Array, pose: Uint8A
  * a browser without WebGL2 can't scan at all. Chrome falls back to SwiftShader when the GPU is blocklisted, so this is
  * rare; it is reported up front instead of failing inside the first detection.
  */
-export function hasWebgl2(): boolean {
+export function requireWebgl2(): void {
+  if (!hasWebgl2()) throw new CapabilityError("Scanning needs WebGL2, which this browser does not provide.")
+}
+
+function hasWebgl2(): boolean {
   try {
     return new OffscreenCanvas(1, 1).getContext("webgl2") !== null
   } catch {
@@ -117,11 +135,10 @@ export function softwareWebgl(): boolean {
 }
 
 export async function createDetectors(options: DetectorOptions): Promise<Detectors> {
-  if (!hasWebgl2()) throw new CapabilityError("Scanning needs WebGL2, which this browser does not provide.")
-  const { urls, signal } = options
+  const { urls, download = {} } = options
   const [faceModel, poseModel] = await Promise.all([
-    fetchPinned("faceLandmarker", urls, signal),
-    fetchPinned(options.poseModel === "full" ? "poseLandmarkerFull" : "poseLandmarkerLite", urls, signal),
+    fetchPinned("faceLandmarker", urls, download),
+    fetchPinned(options.poseModel === "full" ? "poseLandmarkerFull" : "poseLandmarkerLite", urls, download),
   ])
   const order: Delegate[] =
     options.delegate === "auto" ? (softwareWebgl() ? ["CPU"] : ["GPU", "CPU"]) : [options.delegate]
@@ -131,7 +148,7 @@ export async function createDetectors(options: DetectorOptions): Promise<Detecto
   let lastError: unknown
   for (const variant of variants) {
     // oxlint-disable-next-line no-await-in-loop -- the second variant is only fetched when the first can't load
-    const wasm = await loadWasm(variant, urls, signal)
+    const wasm = await loadWasm(variant, urls, download)
     const blobUrls = [wasm.binaryUrl]
     const revoke = () => {
       for (const url of blobUrls) URL.revokeObjectURL(url)
@@ -148,6 +165,8 @@ export async function createDetectors(options: DetectorOptions): Promise<Detecto
           new Uint8Array(poseModel.slice(0)),
           delegate,
         )
+        // Both tasks have compiled their WASM: the blobs (15 MB) don't have to outlive the start.
+        revoke()
         return {
           delegate,
           detectFace: (image) => readFace(faceLandmarker, image),
@@ -155,7 +174,6 @@ export async function createDetectors(options: DetectorOptions): Promise<Detecto
           close() {
             faceLandmarker.close()
             poseLandmarker.close()
-            revoke()
           },
         }
       } catch (error) {
@@ -170,10 +188,10 @@ export async function createDetectors(options: DetectorOptions): Promise<Detecto
 
 type LoaderVariant = "module" | "classic"
 
-async function loadWasm(variant: LoaderVariant, urls: AssetUrls, signal?: AbortSignal): Promise<Wasm> {
+async function loadWasm(variant: LoaderVariant, urls: AssetUrls, options: FetchOptions): Promise<Wasm> {
   const [loader, binaryUrl] = await Promise.all([
-    fetchPinned(variant === "classic" ? "mediapipeLoaderClassic" : "mediapipeLoader", urls, signal),
-    pinnedBlobUrl(variant === "classic" ? "mediapipeWasmClassic" : "mediapipeWasm", urls, "application/wasm", signal),
+    fetchPinned(variant === "classic" ? "mediapipeLoaderClassic" : "mediapipeLoader", urls, options),
+    pinnedBlobUrl(variant === "classic" ? "mediapipeWasmClassic" : "mediapipeWasm", urls, "application/wasm", options),
   ])
   return { loader, binaryUrl }
 }

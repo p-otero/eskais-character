@@ -46,6 +46,7 @@ export type WorkerRequest = InitRequest | ScanRequest | CancelRequest | DetectRe
 
 export type WorkerResponse =
   | { type: "ready"; delegate: Delegate; ms: number }
+  | { type: "download"; loaded: number; total: number }
   | { type: "init-error"; code: ScanErrorCode; message: string }
   | { type: "event"; id: number; event: ScanEvent }
   | { type: "end"; id: number }
