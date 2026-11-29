@@ -48,6 +48,10 @@ const clay = await engine.restyle(character, { style: "clay", stylize: 0.8, hair
   HTTP cache. Photos are scaled to at most 2048 px before processing.
 - **Phones.** Pass `poseModel: "lite"` for a 3.6 MB smaller download.
 
+The character's GLB carries two clips, `idle` and `wave`, posed for its own body: the arms hang as far as that body has
+room for, and both clips start and end on the same stance. With no clip playing the skeleton is in its A-pose, so play
+`idle` or hold its first frame. The `model` event's GLB (for live morphing) has none.
+
 With three.js, `styleCharacter(gltf.scene)` from `eskais-character/three` builds the style the GLB was exported with
 (toon ramp, rim light, outline). With React, `useCharacterScan(engine)` from `eskais-character/react` maps the events
 to state.

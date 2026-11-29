@@ -22,9 +22,11 @@ export interface Clip {
 export interface ClipRig {
   boneLabels: readonly string[]
   bones: ArrayLike<number>
+  /** How far the arms come down from the A-pose on this body, in degrees (see arm-room.ts). */
+  loweredArm: number
 }
 
-type Vec3 = [number, number, number]
+export type Vec3 = [number, number, number]
 type Quat = [number, number, number, number]
 
 const identity: Quat = [0, 0, 0, 1]
@@ -125,25 +127,41 @@ function continuous(rotations: Quat[]): number[][] {
   return out
 }
 
-/** How far the arms come down from the A-pose, about the forward axis, in degrees. */
-const loweredArm = 25
-const relaxed = (side: "L" | "R") => axisAngle([0, 0, 1], side === "R" ? loweredArm : -loweredArm)
+function lowered(side: "L" | "R", degrees: number): Quat {
+  return axisAngle([0, 0, 1], side === "R" ? degrees : -degrees)
+}
 
-function pointOf(rig: ClipRig, name: string): Vec3 {
+type Joints = Pick<ClipRig, "boneLabels" | "bones">
+
+function pointOf(rig: Joints, name: string): Vec3 {
   const index = rig.boneLabels.indexOf(name)
   return [rig.bones[index * 3] ?? 0, rig.bones[index * 3 + 1] ?? 0, rig.bones[index * 3 + 2] ?? 0]
 }
 
-function direction(rig: ClipRig, from: string, to: string): Vec3 {
+function direction(rig: Joints, from: string, to: string): Vec3 {
   const a = pointOf(rig, from)
   const b = pointOf(rig, to)
   return normalize([b[0] - a[0], b[1] - a[1], b[2] - a[2]])
 }
 
 /** The elbow's rotation in the stance: the A-pose's forearm reaches forward, and a hanging one is nearly straight. */
-function relaxedElbow(rig: ClipRig, side: "L" | "R"): Quat {
+function relaxedElbow(rig: Joints, side: "L" | "R"): Quat {
   const fore = direction(rig, `lowerarm01.${side}`, `wrist.${side}`)
   return swing(fore, rotate(axisAngle([1, 0, 0], 24), fore))
+}
+
+function rotateAbout(q: Quat, pivot: Vec3, p: Vec3): Vec3 {
+  const turned = rotate(q, [p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]])
+  return [turned[0] + pivot[0], turned[1] + pivot[1], turned[2] + pivot[2]]
+}
+
+/** Where the stance takes a point of the forearm or hand, moved rigidly with its bone. */
+export function relaxedArm(rig: Joints, side: "L" | "R", degrees: number): (p: Vec3) => Vec3 {
+  const shoulder = pointOf(rig, `upperarm01.${side}`)
+  const elbow = pointOf(rig, `lowerarm01.${side}`)
+  const elbowTurn = relaxedElbow(rig, side)
+  const armTurn = lowered(side, degrees)
+  return (p) => rotateAbout(armTurn, shoulder, rotateAbout(elbowTurn, elbow, p))
 }
 
 const idlePhase = (t: number) => Math.sin((2 * Math.PI * t) / 3)
@@ -163,11 +181,15 @@ function idle(rig: ClipRig): Clip {
       },
       {
         bone: "upperarm01.L",
-        rotations: continuous(times.map((t) => multiply(axisAngle([0, 0, 1], 1.5 * phase(t)), relaxed("L")))),
+        rotations: continuous(
+          times.map((t) => multiply(axisAngle([0, 0, 1], 1.5 * phase(t)), lowered("L", rig.loweredArm))),
+        ),
       },
       {
         bone: "upperarm01.R",
-        rotations: continuous(times.map((t) => multiply(axisAngle([0, 0, 1], -1.5 * phase(t)), relaxed("R")))),
+        rotations: continuous(
+          times.map((t) => multiply(axisAngle([0, 0, 1], -1.5 * phase(t)), lowered("R", rig.loweredArm))),
+        ),
       },
       ...(["L", "R"] as const).map((side) => ({
         bone: `lowerarm01.${side}`,
@@ -199,7 +221,7 @@ function wave(rig: ClipRig): Clip {
   // On the way up and down the elbow stays bent and the hand passes in front of the shoulder, to its outside: straight
   // out to the side would read as a stiff salute when the clip is paused there.
   const bentFore = normalize([-0.5, 0.5, 0.65])
-  const stance = relaxed("R")
+  const stance = lowered("R", rig.loweredArm)
   const stanceUpper = rotate(stance, restUpper)
   const stanceFore = rotate(multiply(stance, relaxedElbow(rig, "R")), restFore)
   const forward: Vec3 = [0, 0, 1]
@@ -263,7 +285,7 @@ function wave(rig: ClipRig): Clip {
     tracks["shoulder01.R"]!.push(shrug)
     tracks["upperarm01.R"]!.push(multiply(conjugate(shrug), upperWorld))
     // The other arm hangs, easing out a little against the lean.
-    tracks["upperarm01.L"]!.push(multiply(axisAngle(forward, 2 * a), relaxed("L")))
+    tracks["upperarm01.L"]!.push(multiply(axisAngle(forward, 2 * a), lowered("L", rig.loweredArm)))
     tracks["lowerarm01.L"]!.push(relaxedElbow(rig, "L"))
     tracks["lowerarm01.R"]!.push(elbowLocal)
     tracks["lowerarm02.R"]!.push(foreTwist)

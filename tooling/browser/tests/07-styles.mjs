@@ -17,6 +17,7 @@ export async function everyStyleRendersAndRestyleWorks() {
         ([glb, id]) => globalThis.harness.renderGlb(glb, id, null, 0, 0, { style: id, hair: "none" }),
         [scan.glb, style],
       )
+      assert.deepEqual(result.clips, ["idle", "wave"], `${style} keeps its clips`)
       assert.ok(result.covered > 20_000, `${style} draws the character (${String(result.covered)} pixels)`)
     }
     const restyled = await page.evaluate(() =>

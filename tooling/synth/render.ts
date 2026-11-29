@@ -8,6 +8,7 @@ import { buildCharacter } from "../../src/model/character.ts"
 import type { OutfitId } from "../../src/model/outfit.ts"
 import { stylePreset, type StyleId } from "../../src/model/style.ts"
 import { drawCharacter } from "./toon.ts"
+import { clipRig } from "../../src/model/arm-room.ts"
 import { buildClip, type ClipId } from "../../src/model/clips.ts"
 import { poseCharacter, sampleClip } from "./pose.ts"
 import { loadHair } from "../../test/load-hair.ts"
@@ -309,7 +310,7 @@ export function renderClipStrip(
   background: Rgb,
 ): RenderedImage {
   const character = characterFor(model, subject, look)
-  const clip = buildClip(clipId, { boneLabels: model.boneLabels, bones: character.bones })
+  const clip = buildClip(clipId, clipRig(model, character.meshes[0]!.positions, character.bones))
   const preset = stylePreset(look.style)
   const back = srgbToLinear(background)
   const head = model.boneLabels.indexOf("head")

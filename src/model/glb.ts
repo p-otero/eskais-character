@@ -17,6 +17,7 @@ import {
   sparseTarget,
   type Json,
 } from "./glb-builder.ts"
+import { clipRig } from "./arm-room.ts"
 import { buildClip, type ClipId } from "./clips.ts"
 import { buildCharacter, neutralLook, type CharacterColors, type CharacterLook } from "./character.ts"
 import type { HairStyle } from "./hair.ts"
@@ -324,8 +325,10 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
     },
   ]
 
-  const animations = (input.clips ?? []).map((id) => {
-    const clip = buildClip(id, { boneLabels: model.boneLabels, bones: built.bones })
+  const clips = input.clips ?? []
+  const rig = clips.length > 0 ? clipRig(model, bodyMesh?.positions ?? [], built.bones) : null
+  const animations = (rig ? clips : []).map((id) => {
+    const clip = buildClip(id, rig!)
     const times = builder.accessor({
       bufferView: builder.view(new Float32Array(clip.times)),
       componentType: FLOAT,

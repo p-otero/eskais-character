@@ -47,6 +47,7 @@ export function exportCharacter(model: AnnyModel, input: ExportInput): Character
     hair,
     look: { style: stylePresets[look.style], stylize: look.stylize, outfit: look.outfit },
     mode: "character",
+    clips: ["idle", "wave"],
   })
   return {
     glb: result.glb,

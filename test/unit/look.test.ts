@@ -95,7 +95,7 @@ describe("character", () => {
 describe("clips", () => {
   const model = loadAnny()
   const { bones } = evaluateShape(model, { body: bodyCoefficients(model, neutralPhenotype) })
-  const rig = { boneLabels: model.boneLabels, bones }
+  const rig = { boneLabels: model.boneLabels, bones, loweredArm: 25 }
 
   it("are unit, sign-continuous quaternions, one per key", () => {
     for (const id of clipIds) {

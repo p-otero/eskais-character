@@ -4,6 +4,13 @@ import { validateGlb } from "../../validate-glb.mjs"
 import { fixture, manifest } from "../fixtures.mjs"
 import { openPage, root } from "../serve.mjs"
 
+/** Animation names in a GLB's JSON chunk. */
+function clipNames(glb) {
+  const bytes = Buffer.from(glb)
+  const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString("utf8"))
+  return json.animations.map((clip) => clip.name)
+}
+
 export async function scanStreamsEventsAndAValidGlb() {
   const { browser, page } = await openPage(`${root}/.cache/harness`)
   try {
@@ -39,6 +46,7 @@ export async function scanStreamsEventsAndAValidGlb() {
     const { errors, warnings } = await validateGlb(new Uint8Array(result.glb))
     assert.deepEqual(errors, [], "the Khronos glTF validator reports no errors")
     assert.deepEqual(warnings, [], "nor warnings")
+    assert.deepEqual(clipNames(result.glb), ["idle", "wave"], "the scanned character carries its clips")
     assert.match(result.colors.skin, /^#[0-9a-f]{6}$/)
   } finally {
     await browser.close()
