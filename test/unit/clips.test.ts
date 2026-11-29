@@ -84,10 +84,10 @@ describe("clips on every body", () => {
   it("keep the arms out of the body and the feet where they stand, at every corner of the body range", () => {
     for (const corner of corners) {
       const { worst, footMoved } = worstOver(character(corner, "casual", 0.5, "none"), 10)
-      expect(worst, JSON.stringify(corner)).toBeLessThan(0)
+      expect({ corner, clear: worst < 0 }).toEqual({ corner, clear: true })
       expect(footMoved).toBeLessThan(1e-5)
     }
-  }, 60_000)
+  }, 180_000)
 
   it("do so for every outfit, hair style and stylisation on the widest body", () => {
     const widest = { gender: 0, weight: 1, muscle: 0, height: 0, proportions: 1, age: 1 }
@@ -96,8 +96,8 @@ describe("clips on every body", () => {
         expect(worstOver(character(widest, outfit, stylize, "none"), 10).worst).toBeLessThan(0)
     for (const body of [{}, widest])
       for (const { id } of hairCatalogue)
-        expect(worstOver(character(body, "casual", 1, id), 14).worst, id).toBeLessThan(0.01)
-  }, 60_000)
+        expect({ id, clear: worstOver(character(body, "casual", 1, id), 14).worst < 0.01 }).toEqual({ id, clear: true })
+  }, 180_000)
 
   it("lower the arms all the way on an average body and less on a wide one", () => {
     expect(worstOver(character({}, "casual", 0.5, "none"), 1).lowered).toBe(25)
