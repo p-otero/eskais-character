@@ -1,8 +1,12 @@
 import { createScanEngine, type ScanEvent } from "eskais-character"
+// `?manual` only exposes the package, for the site checks (tooling/package/site-checks.ts).
+const manual = location.search === "?manual"
+Object.assign(globalThis, { createScanEngine })
 const out = document.getElementById("out")!
 const log: string[] = []
 const engine = createScanEngine({ delegate: "CPU" })
 ;(async () => {
+  if (manual) return
   const ready = await engine.ready
   log.push(`ready ${ready.delegate}`)
   const face = await (await fetch("/s001-face.png")).blob()
