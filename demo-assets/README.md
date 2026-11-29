@@ -6,8 +6,8 @@ library's `ModelScan` / `ModelViewer` docs. CC0 (see `LICENSE.md`). Regenerate w
 
 | File                               | What it is                                                                          |
 | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `character-soft-toon.glb`          | The scanned character, soft toon style, 1,001,644 bytes (535,105 gzip)              |
-| `character-cel-outline.glb`        | The same character, cel style with outline, 1,001,632 bytes                         |
+| `character-soft-toon.glb`          | The scanned character, soft toon style, 999,552 bytes (534,920 gzip)                |
+| `character-cel-outline.glb`        | The same character, cel style with outline, 999,540 bytes                           |
 | `photo-face.png`, `photo-body.png` | The synthetic photos the scan used                                                  |
 | `scan-replay.json`                 | The scan's event stream (landmarks, stages, progress weights, done) with timestamps |
 | `manifest.json`                    | Generator manifest of the photos (the repo's image guard re-renders them)           |

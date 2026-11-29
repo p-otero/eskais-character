@@ -336,15 +336,29 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
     })
     const samplers: Json[] = []
     const channels: Json[] = []
+    // A bone that holds still needs its first key only.
+    let firstTime: number | undefined
+    const constantTime = () =>
+      (firstTime ??= builder.accessor({
+        bufferView: builder.view(new Float32Array([0])),
+        componentType: FLOAT,
+        count: 1,
+        type: "SCALAR",
+        min: [0],
+        max: [0],
+      }))
     for (const track of clip.tracks) {
       const bone = model.boneLabels.indexOf(track.bone)
       if (bone < 0) continue
+      const first = track.rotations[0] ?? []
+      const still = track.rotations.every((q) => q.every((value, k) => value === first[k]))
+      const rotations = still ? [first] : track.rotations
       samplers.push({
-        input: times,
+        input: still ? constantTime() : times,
         output: builder.accessor({
-          bufferView: builder.view(new Float32Array(track.rotations.flat())),
+          bufferView: builder.view(new Float32Array(rotations.flat())),
           componentType: FLOAT,
-          count: track.rotations.length,
+          count: rotations.length,
           type: "VEC4",
         }),
         interpolation: "LINEAR",

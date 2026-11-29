@@ -150,7 +150,7 @@ const idlePhase = (t: number) => Math.sin((2 * Math.PI * t) / 3)
 
 function idle(rig: ClipRig): Clip {
   const phase = idlePhase
-  const times = sampled(3, 10)
+  const times = sampled(3, 8)
   return {
     name: "idle",
     times,
