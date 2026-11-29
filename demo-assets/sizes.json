@@ -1,0 +1,14 @@
+{
+  "character-soft-toon.glb": {
+    "bytes": 999552,
+    "gzip": 534920,
+    "warnings": 0,
+    "targets": 23
+  },
+  "character-cel-outline.glb": {
+    "bytes": 999540,
+    "gzip": 534947,
+    "warnings": 0,
+    "targets": 23
+  }
+}
