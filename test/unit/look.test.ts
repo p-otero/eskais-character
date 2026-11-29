@@ -116,7 +116,7 @@ describe("clips", () => {
     const wave = buildClip("wave", rig)
     const idle = buildClip("idle", rig)
     for (const track of wave.tracks) {
-      const stance = track.bone.startsWith("upperarm01")
+      const stance = /^(upper|lower)arm01/.test(track.bone)
         ? idle.tracks.find((other) => other.bone === track.bone)!.rotations[0]!
         : [0, 0, 0, 1]
       for (const q of [track.rotations[0]!, track.rotations.at(-1)!])

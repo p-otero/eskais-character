@@ -658,13 +658,13 @@
       "file": "s000-fit-wave-front.png",
       "kind": "clip:wave:soft-toon:front",
       "subject": "s000-fit",
-      "sha256": "720487acf625e58279aafb692e77ec19f54c4afd1d499dd686b4f63418977a42"
+      "sha256": "667c357e9bdc98f13c5761701fd1d06e924619a35ac5c3214e30ea3e0fa05fb5"
     },
     {
       "file": "s000-fit-wave-three-quarter.png",
       "kind": "clip:wave:soft-toon:three-quarter",
       "subject": "s000-fit",
-      "sha256": "097f132d7cd9a74151d2fc67f9eda447f912b4a8f23160056b1f1f4eac71ea56"
+      "sha256": "238ba26fe78caddfff4537c893eb1c5f0b76e9243a13bf195ab62228ae730cac"
     },
     {
       "file": "s001-face.png",

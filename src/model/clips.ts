@@ -129,9 +129,26 @@ function continuous(rotations: Quat[]): number[][] {
 const loweredArm = 25
 const relaxed = (side: "L" | "R") => axisAngle([0, 0, 1], side === "R" ? loweredArm : -loweredArm)
 
+function pointOf(rig: ClipRig, name: string): Vec3 {
+  const index = rig.boneLabels.indexOf(name)
+  return [rig.bones[index * 3] ?? 0, rig.bones[index * 3 + 1] ?? 0, rig.bones[index * 3 + 2] ?? 0]
+}
+
+function direction(rig: ClipRig, from: string, to: string): Vec3 {
+  const a = pointOf(rig, from)
+  const b = pointOf(rig, to)
+  return normalize([b[0] - a[0], b[1] - a[1], b[2] - a[2]])
+}
+
+/** The elbow's rotation in the stance: the A-pose's forearm reaches forward, and a hanging one is nearly straight. */
+function relaxedElbow(rig: ClipRig, side: "L" | "R"): Quat {
+  const fore = direction(rig, `lowerarm01.${side}`, `wrist.${side}`)
+  return swing(fore, rotate(axisAngle([1, 0, 0], 24), fore))
+}
+
 const idlePhase = (t: number) => Math.sin((2 * Math.PI * t) / 3)
 
-function idle(): Clip {
+function idle(rig: ClipRig): Clip {
   const phase = idlePhase
   const times = sampled(3, 10)
   return {
@@ -152,6 +169,10 @@ function idle(): Clip {
         bone: "upperarm01.R",
         rotations: continuous(times.map((t) => multiply(axisAngle([0, 0, 1], -1.5 * phase(t)), relaxed("R")))),
       },
+      ...(["L", "R"] as const).map((side) => ({
+        bone: `lowerarm01.${side}`,
+        rotations: times.map(() => [...relaxedElbow(rig, side)]),
+      })),
     ],
   }
 }
@@ -161,10 +182,7 @@ function idle(): Clip {
  * three swings from elbow and wrist with shoulder follow-through, a head tilt and a lean; back to the stance.
  */
 function wave(rig: ClipRig): Clip {
-  const point = (name: string): Vec3 => {
-    const index = rig.boneLabels.indexOf(name)
-    return [rig.bones[index * 3] ?? 0, rig.bones[index * 3 + 1] ?? 0, rig.bones[index * 3 + 2] ?? 0]
-  }
+  const point = (name: string) => pointOf(rig, name)
   const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
   const shoulder = point("upperarm01.R")
   const elbow = point("lowerarm01.R")
@@ -180,10 +198,10 @@ function wave(rig: ClipRig): Clip {
   const targetFore = normalize([0.04, 1, 0.02])
   // On the way up and down the elbow stays bent and the hand passes in front of the shoulder, to its outside: straight
   // out to the side would read as a stiff salute when the clip is paused there.
-  const bentFore = normalize([-0.35, 0.45, 0.8])
+  const bentFore = normalize([-0.5, 0.5, 0.65])
   const stance = relaxed("R")
   const stanceUpper = rotate(stance, restUpper)
-  const stanceFore = rotate(stance, restFore)
+  const stanceFore = rotate(multiply(stance, relaxedElbow(rig, "R")), restFore)
   const forward: Vec3 = [0, 0, 1]
 
   const raiseEnd = 0.6
@@ -206,6 +224,7 @@ function wave(rig: ClipRig): Clip {
     "upperarm01.R": [],
     "upperarm01.L": [],
     "lowerarm01.R": [],
+    "lowerarm01.L": [],
     "lowerarm02.R": [],
     "wrist.R": [],
     neck01: [],
@@ -245,6 +264,7 @@ function wave(rig: ClipRig): Clip {
     tracks["upperarm01.R"]!.push(multiply(conjugate(shrug), upperWorld))
     // The other arm hangs, easing out a little against the lean.
     tracks["upperarm01.L"]!.push(multiply(axisAngle(forward, 2 * a), relaxed("L")))
+    tracks["lowerarm01.L"]!.push(relaxedElbow(rig, "L"))
     tracks["lowerarm01.R"]!.push(elbowLocal)
     tracks["lowerarm02.R"]!.push(foreTwist)
     tracks["wrist.R"]!.push(multiply(wristTwist, wristFlick))
@@ -260,8 +280,6 @@ function wave(rig: ClipRig): Clip {
   }
 }
 
-export function buildClip(id: ClipId, rig?: ClipRig): Clip {
-  if (id === "idle") return idle()
-  if (!rig) throw new Error("The wave is measured on the rig: pass its rest joint heads.")
-  return wave(rig)
+export function buildClip(id: ClipId, rig: ClipRig): Clip {
+  return id === "idle" ? idle(rig) : wave(rig)
 }
