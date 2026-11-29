@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-11-29)
 
 First release: a local, in-browser engine that turns a face photo (and optionally a full-body photo) into a
 stylised, rigged character with a face. Nothing leaves the browser.
