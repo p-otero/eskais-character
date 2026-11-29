@@ -1,4 +1,5 @@
-// Demo clips. Rest joints are identity-rotated (an A-pose with the forearms hanging forward), so local axes are world
+// Demo clips. Both share a relaxed stance (the rig's A-pose with the arms lowered), so they loop and crossfade into each
+// other, and pausing either looks like someone standing. Rest joints are identity-rotated (an A-pose with the forearms hanging forward), so local axes are world
 // axes at rest. The wave is posed from target directions on the rig: shortest-arc swings, then a palm twist spread over
 // both forearm bones and the wrist so the skin doesn't candy-wrap.
 
@@ -124,6 +125,10 @@ function continuous(rotations: Quat[]): number[][] {
   return out
 }
 
+/** How far the arms come down from the A-pose, about the forward axis, in degrees. */
+const loweredArm = 25
+const relaxed = (side: "L" | "R") => axisAngle([0, 0, 1], side === "R" ? loweredArm : -loweredArm)
+
 const idlePhase = (t: number) => Math.sin((2 * Math.PI * t) / 3)
 
 function idle(): Clip {
@@ -139,16 +144,21 @@ function idle(): Clip {
         bone: "neck01",
         rotations: continuous(times.map((t) => axisAngle([0, 1, 0], 3 * Math.sin((2 * Math.PI * t) / 3 + 1)))),
       },
-      { bone: "upperarm01.L", rotations: continuous(times.map((t) => axisAngle([0, 0, 1], 2 * phase(t)))) },
-      { bone: "upperarm01.R", rotations: continuous(times.map((t) => axisAngle([0, 0, 1], -2 * phase(t)))) },
+      {
+        bone: "upperarm01.L",
+        rotations: continuous(times.map((t) => multiply(axisAngle([0, 0, 1], 1.5 * phase(t)), relaxed("L")))),
+      },
+      {
+        bone: "upperarm01.R",
+        rotations: continuous(times.map((t) => multiply(axisAngle([0, 0, 1], -1.5 * phase(t)), relaxed("R")))),
+      },
     ],
   }
 }
 
 /**
  * A casual hello with the right hand (on -X): the arm out ~60° from the body, forearm up, palm forward beside the head;
- * three swings from elbow and wrist with shoulder follow-through, a head tilt and a lean; back to rest, so it loops
- * and crossfades into idle.
+ * three swings from elbow and wrist with shoulder follow-through, a head tilt and a lean; back to the stance.
  */
 function wave(rig: ClipRig): Clip {
   const point = (name: string): Vec3 => {
@@ -168,14 +178,17 @@ function wave(rig: ClipRig): Clip {
   // About 60° from the body, out to the side and slightly forward; the forearm up and leaning in towards the head.
   const targetUpper = normalize([-Math.sin((60 * Math.PI) / 180), -Math.cos((60 * Math.PI) / 180), 0.12])
   const targetFore = normalize([0.04, 1, 0.02])
-  // On the way up and down the hand passes out to the side, not across the chest (the shortest arc from the rest
-  // pose, whose forearm hangs forward, would sweep it in front of the body).
-  const sideFore = normalize([-1, 0.15, 0.15])
+  // On the way up and down the elbow stays bent and the hand passes in front of the shoulder, to its outside: straight
+  // out to the side would read as a stiff salute when the clip is paused there.
+  const bentFore = normalize([-0.35, 0.45, 0.8])
+  const stance = relaxed("R")
+  const stanceUpper = rotate(stance, restUpper)
+  const stanceFore = rotate(stance, restFore)
   const forward: Vec3 = [0, 0, 1]
 
-  const raiseEnd = 0.55
-  const waveEnd = 2.05
-  const total = 2.7
+  const raiseEnd = 0.6
+  const waveEnd = 2.1
+  const total = 2.8
   // 20 keys a second: smooth under linear interpolation, and small enough for a 1 MB demo file.
   const times = sampled(total, 20)
   const amount = (t: number) =>
@@ -191,6 +204,7 @@ function wave(rig: ClipRig): Clip {
   const tracks: Record<string, Quat[]> = {
     "shoulder01.R": [],
     "upperarm01.R": [],
+    "upperarm01.L": [],
     "lowerarm01.R": [],
     "lowerarm02.R": [],
     "wrist.R": [],
@@ -204,14 +218,14 @@ function wave(rig: ClipRig): Clip {
     const sway = swingAt(t, 0)
     const lagged = swingAt(t, 0.06)
     // Upper arm: swing towards the target, with a few degrees of follow-through as the hand swings.
-    const upperDir = slerpDirection(restUpper, targetUpper, a)
-    const upperWorld = multiply(axisAngle(forward, -3 * lagged * a), swing(restUpper, upperDir))
+    const upperDir = slerpDirection(stanceUpper, targetUpper, a)
+    const upperWorld = multiply(axisAngle(forward, -3 * lagged * a), multiply(swing(stanceUpper, upperDir), stance))
     // Forearm: from where the upper arm carried it, swing up to the target; the wave rocks it about the forward axis.
     const carried = rotate(upperWorld, restFore)
     const foreTarget =
       a < 0.5
-        ? slerpDirection(restFore, sideFore, smooth(a / 0.5))
-        : slerpDirection(sideFore, targetFore, smooth((a - 0.5) / 0.5))
+        ? slerpDirection(stanceFore, bentFore, smooth(a / 0.5))
+        : slerpDirection(bentFore, targetFore, smooth((a - 0.5) / 0.5))
     // Wider outwards than inwards, so the hand never crosses in front of the face.
     const swingDegrees = sway > 0 ? 12 : 30
     const waved = rotate(axisAngle(forward, -swingDegrees * sway * a), foreTarget)
@@ -229,6 +243,8 @@ function wave(rig: ClipRig): Clip {
 
     tracks["shoulder01.R"]!.push(shrug)
     tracks["upperarm01.R"]!.push(multiply(conjugate(shrug), upperWorld))
+    // The other arm hangs, easing out a little against the lean.
+    tracks["upperarm01.L"]!.push(multiply(axisAngle(forward, 2 * a), relaxed("L")))
     tracks["lowerarm01.R"]!.push(elbowLocal)
     tracks["lowerarm02.R"]!.push(foreTwist)
     tracks["wrist.R"]!.push(multiply(wristTwist, wristFlick))

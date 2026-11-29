@@ -610,7 +610,7 @@
       "file": "s000-fit-turntable-soft-toon.png",
       "kind": "turntable:soft-toon",
       "subject": "s000-fit",
-      "sha256": "99dd0eeb4c704b59e4685aebd6026ee3b02aa1b4360f774c3f3da4bb8bef2c05"
+      "sha256": "ac56805e3f44ad115622de5ec34b30e3746c678b4ede2e8d67fc954bbfd9e8a2"
     },
     {
       "file": "s000-fit-portrait-soft-toon.png",
@@ -622,7 +622,7 @@
       "file": "s000-fit-turntable-cel-outline.png",
       "kind": "turntable:cel-outline",
       "subject": "s000-fit",
-      "sha256": "66fafd2c537aad6a4ff15243393f838bde3b59003d0bdcb05abc673123bf10fb"
+      "sha256": "44ed205e8f881aca7dd23dd187d1adcdf1ed0ffa7c0bc8a1f9d21482e8f59a56"
     },
     {
       "file": "s000-fit-portrait-cel-outline.png",
@@ -634,7 +634,7 @@
       "file": "s000-fit-turntable-low-poly.png",
       "kind": "turntable:low-poly",
       "subject": "s000-fit",
-      "sha256": "002314b6505c05a828b9ae0648b8caf6323b19a3c1843a376f84e65c7ec7b5d4"
+      "sha256": "44d72fbb33037bf185d07d97f450f079e2d0e90d0dfc8d5bd1e56eb82ede58aa"
     },
     {
       "file": "s000-fit-portrait-low-poly.png",
@@ -646,7 +646,7 @@
       "file": "s000-fit-turntable-clay.png",
       "kind": "turntable:clay",
       "subject": "s000-fit",
-      "sha256": "35d52f7b7a8d21bd36cad5e4c2a9ce4a8cb9568b6fadb6981c94bd89e40db18a"
+      "sha256": "f0584b6637c4bfd0dfd9f86028de26c49ec1205bd92f3043a1dfafa0df060957"
     },
     {
       "file": "s000-fit-portrait-clay.png",
@@ -658,13 +658,13 @@
       "file": "s000-fit-wave-front.png",
       "kind": "clip:wave:soft-toon:front",
       "subject": "s000-fit",
-      "sha256": "ac7f5d8b45f9ecc2e9f26da573680eccafa84038fa33b627129b8bb47995649c"
+      "sha256": "720487acf625e58279aafb692e77ec19f54c4afd1d499dd686b4f63418977a42"
     },
     {
       "file": "s000-fit-wave-three-quarter.png",
       "kind": "clip:wave:soft-toon:three-quarter",
       "subject": "s000-fit",
-      "sha256": "eb50d46f250ea66c42852dcb0bc1b0e916c180fb67e795dd7b8c2932bf999dcf"
+      "sha256": "097f132d7cd9a74151d2fc67f9eda447f912b4a8f23160056b1f1f4eac71ea56"
     },
     {
       "file": "s001-face.png",
@@ -682,7 +682,7 @@
       "file": "s001-fit-turntable-soft-toon.png",
       "kind": "turntable:soft-toon",
       "subject": "s001-fit",
-      "sha256": "6fa42c4211c1d7a5e2eb86fc30ea7af9474b209201f82e0ff7fabed35c182592"
+      "sha256": "9ade433b9cdebf49e1a545fb79b7bca508b61bef0380ecb2669dff95d62353b1"
     },
     {
       "file": "s001-fit-portrait-soft-toon.png",
@@ -694,7 +694,7 @@
       "file": "s001-fit-turntable-cel-outline.png",
       "kind": "turntable:cel-outline",
       "subject": "s001-fit",
-      "sha256": "9d03d871579e3f5a5f7cbf7b72e8520dbb8854d455ea3387e75ed4c7cff21ba2"
+      "sha256": "dc18a32662490f5dfc40a4394f175eeeda2a6169a62a240d999f1a89e4f6a09f"
     },
     {
       "file": "s001-fit-portrait-cel-outline.png",
@@ -706,7 +706,7 @@
       "file": "s001-fit-turntable-low-poly.png",
       "kind": "turntable:low-poly",
       "subject": "s001-fit",
-      "sha256": "b93a531aa295a48c11a667bda9239b85bba48449d0e122591634896433cca3a2"
+      "sha256": "2f5311253874e5f78037e79d0bf8905333d2c71c4a4b340f0d11758f9feba8aa"
     },
     {
       "file": "s001-fit-portrait-low-poly.png",
@@ -718,7 +718,7 @@
       "file": "s001-fit-turntable-clay.png",
       "kind": "turntable:clay",
       "subject": "s001-fit",
-      "sha256": "17337f17ed82d47b11b53ebf5d7894baa336167b85a5c25f4178b3432ebf34cb"
+      "sha256": "e4c86dc99d1b7f8117cc509c156ecee87d2c2e9380bcc900c4b19002bf19b9c4"
     },
     {
       "file": "s001-fit-portrait-clay.png",

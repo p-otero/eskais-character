@@ -6,8 +6,8 @@ library's `ModelScan` / `ModelViewer` docs. CC0 (see `LICENSE.md`). Regenerate w
 
 | File                               | What it is                                                                          |
 | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `character-soft-toon.glb`          | The scanned character, soft toon style, 997,664 bytes (534,372 gzip)                |
-| `character-cel-outline.glb`        | The same character, cel style with outline, 997,652 bytes                           |
+| `character-soft-toon.glb`          | The scanned character, soft toon style, 999,088 bytes (534,986 gzip)                |
+| `character-cel-outline.glb`        | The same character, cel style with outline, 999,076 bytes                           |
 | `photo-face.png`, `photo-body.png` | The synthetic photos the scan used                                                  |
 | `scan-replay.json`                 | The scan's event stream (landmarks, stages, progress weights, done) with timestamps |
 | `manifest.json`                    | Generator manifest of the photos (the repo's image guard re-renders them)           |
@@ -23,8 +23,9 @@ library's `ModelScan` / `ModelViewer` docs. CC0 (see `LICENSE.md`). Regenerate w
 - **Weights are scaled.** Each target is stored scaled to use the full byte range, so the weight to set is
   `weight × extras.targetScales[i]`. `mesh.weights` and every weight in `scan-replay.json` are already scaled. To
   drive an expression by its ARKit value `v`, set `morphTargetInfluences[i] = v * targetScales[i]`.
-- Animations: `idle` (3 s loop) and `wave` (2.7 s, right hand: raise to the side, three swings beside the head, back
-  to rest; it starts and ends at rest, so loop it or play it once and crossfade to `idle`). 104-joint skeleton (Anny's
+- Animations: `idle` (3 s loop) and `wave` (2.8 s, right hand: raise with the elbow bent, three swings beside the head,
+  back down). Both start and end on the same relaxed stance with the arms down, so loop either or crossfade between
+  them. With no animation playing the skeleton is in its A-pose: show `idle` paused at 0 instead. 104-joint skeleton (Anny's
   rig), rest A-pose.
 - Materials carry the style in `extras.eskais` (`role`, `style` preset). `styleCharacter(scene)` from
   `eskais-character/three` builds the toon materials and outline; the plain glTF materials work too.

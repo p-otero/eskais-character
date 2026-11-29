@@ -3,6 +3,7 @@
 // underwear-fitted body stays internal. Membership is smoothed over the mesh so hems are clean and there are no cracks.
 
 import type { AnnyModel } from "./anny.ts"
+import { computeNormals } from "./color-space.ts"
 
 export const outfitIds = ["casual", "hoodie", "none"] as const
 export type OutfitId = (typeof outfitIds)[number]
@@ -52,6 +53,25 @@ function neighbours(model: AnnyModel): number[][] {
   return list.map((set) => [...set])
 }
 
+/** Toes melt into one shoe shape before the shoe's ease pushes it out, so it doesn't fold between them. */
+function roundShoes(vertices: Float32Array, raw: Uint8Array, adjacency: number[][]): void {
+  const shoe: number[] = []
+  raw.forEach((code, v) => {
+    if (code >= 3 && (adjacency[v] ?? []).every((n) => (raw[n] ?? 0) >= 3)) shoe.push(v)
+  })
+  for (let pass = 0; pass < 16; pass++) {
+    const before = new Float32Array(vertices)
+    for (const v of shoe) {
+      const around = adjacency[v] ?? []
+      for (let axis = 0; axis < 3; axis++) {
+        let sum = 0
+        for (const n of around) sum += before[n * 3 + axis] ?? 0
+        vertices[v * 3 + axis] = sum / around.length
+      }
+    }
+  }
+}
+
 let neighbourCache: { model: AnnyModel; list: number[][] } | undefined
 
 export function dressBody(
@@ -78,12 +98,12 @@ export function dressBody(
     from: bonePoint(`upperarm01.${side}`),
     to: bonePoint(`lowerarm01.${side}`),
   }))
-  const alongArm = (v: number) => {
-    const x = vertices[v * 3] ?? 0
+  const alongArm = (points: Float32Array, v: number) => {
+    const x = points[v * 3] ?? 0
     const arm = x >= 0 ? arms[0] : arms[1]
     if (!arm) return 0
     const d = [0, 1, 2].map((axis) => (arm.to[axis] ?? 0) - (arm.from[axis] ?? 0))
-    const p = [0, 1, 2].map((axis) => (vertices[v * 3 + axis] ?? 0) - (arm.from[axis] ?? 0))
+    const p = [0, 1, 2].map((axis) => (points[v * 3 + axis] ?? 0) - (arm.from[axis] ?? 0))
     const dd = (d[0] ?? 0) ** 2 + (d[1] ?? 0) ** 2 + (d[2] ?? 0) ** 2 || 1
     return ((p[0] ?? 0) * (d[0] ?? 0) + (p[1] ?? 0) * (d[1] ?? 0) + (p[2] ?? 0) * (d[2] ?? 0)) / dd
   }
@@ -91,21 +111,56 @@ export function dressBody(
   let floor = Number.POSITIVE_INFINITY
   for (let v = 1; v < vertices.length; v += 3) floor = Math.min(floor, vertices[v] ?? 0)
 
+  // A vertex close to a hem moves onto it along one of its edges, so hems follow a line instead of the mesh's zigzag.
+  const fitted = new Float32Array(vertices)
+  const snap = (field: (v: number) => number | null) => {
+    const values = Array.from({ length: model.vertexCount }, (_, v) => field(v))
+    values.forEach((a, v) => {
+      if (a === null) return
+      let best = 0.5001
+      let target = -1
+      for (const n of adjacency[v] ?? []) {
+        const b = values[n]
+        if (b === null || b === undefined || a < 0 === b < 0) continue
+        const t = a / (a - b)
+        if (t < best) {
+          best = t
+          target = n
+        }
+      }
+      if (target < 0) return
+      for (let axis = 0; axis < 3; axis++) {
+        const from = vertices[v * 3 + axis] ?? 0
+        fitted[v * 3 + axis] = from + ((vertices[target * 3 + axis] ?? 0) - from) * best
+      }
+    })
+  }
+  const boneOf = (v: number) => model.boneLabels[model.skinJoints[v * 4] ?? 0] ?? ""
+  const height = (v: number) => vertices[v * 3 + 1] ?? 0
+  snap((v) => (torsoBones.test(boneOf(v)) || legBones.test(boneOf(v)) ? waist - height(v) : null))
+  snap((v) => (legBones.test(boneOf(v)) ? height(v) - ankle : null))
+  if (Number.isFinite(sleeveEnd))
+    snap((v) => (upperArmBones.test(boneOf(v)) ? sleeveEnd - alongArm(vertices, v) : null))
+  const onHem = 1e-4
+
   const raw = new Uint8Array(model.vertexCount)
   const codes: GarmentId[] = ["top", "bottom", "shoes", "sole"]
   for (let v = 0; v < model.vertexCount; v++) {
-    const bone = model.boneLabels[model.skinJoints[v * 4] ?? 0] ?? ""
-    const y = vertices[v * 3 + 1] ?? 0
+    const bone = boneOf(v)
+    const y = fitted[v * 3 + 1] ?? 0
     let code = 0
-    if (footBones.test(bone) || (legBones.test(bone) && y < ankle)) code = y < floor + 0.022 ? 4 : 3
-    else if (legBones.test(bone) || (torsoBones.test(bone) && y < waist)) code = 2
-    else if (torsoBones.test(bone) && y < neckline) code = 1
-    else if (upperArmBones.test(bone) && alongArm(v) < sleeveEnd) code = 1
+    if (footBones.test(bone) || (legBones.test(bone) && y < ankle - onHem)) code = y < floor + 0.011 ? 4 : 3
+    else if ((legBones.test(bone) || torsoBones.test(bone)) && y < waist + onHem) code = 2
+    else if ((torsoBones.test(bone) || legBones.test(bone)) && y < neckline) code = 1
+    else if (upperArmBones.test(bone) && alongArm(fitted, v) < sleeveEnd + onHem) code = 1
     else if (forearmBones.test(bone) && outfit === "hoodie") code = 1
     raw[v] = code
   }
   // Smoothed membership per garment: the ease fades over a couple of edge rings instead of stepping at the hem.
-  const out = new Float32Array(vertices)
+  roundShoes(fitted, raw, adjacency)
+  // The rounded shoes have their own normals: the toes' point into each other.
+  const shoeNormals = computeNormals(fitted, model.faces)
+  const out = new Float32Array(fitted)
   for (const [index, id] of codes.entries()) {
     let field = Float32Array.from(raw, (code) => (code === index + 1 ? 1 : 0))
     for (let pass = 0; pass < 3; pass++) {
@@ -119,11 +174,12 @@ export function dressBody(
       field = next
     }
     const amount = ease[id]
+    const push = id === "shoes" || id === "sole" ? shoeNormals : normals
     for (let v = 0; v < field.length; v++) {
       const weight = field[v] ?? 0
       if (weight <= 0) continue
       for (let axis = 0; axis < 3; axis++)
-        out[v * 3 + axis] = (out[v * 3 + axis] ?? 0) + (normals[v * 3 + axis] ?? 0) * amount * weight
+        out[v * 3 + axis] = (out[v * 3 + axis] ?? 0) + (push[v * 3 + axis] ?? 0) * amount * weight
       if (raw[v] === index + 1) garment[v] = id
     }
   }

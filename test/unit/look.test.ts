@@ -79,7 +79,8 @@ describe("character", () => {
       worst = Math.max(worst, d)
       if (d > 1e-4) moved++
     }
-    expect(worst).toBeLessThan(0.03)
+    // Toes move the most: they melt into one shoe.
+    expect(worst).toBeLessThan(0.045)
     // Torso, legs and feet: about a third of Anny's vertices (hands and the dense head stay skin).
     expect(moved).toBeGreaterThan(model.vertexCount * 0.3)
     const eye = model.boneLabels.indexOf("eye.L")
@@ -111,9 +112,15 @@ describe("clips", () => {
     }
   })
 
-  it("the wave starts and ends at rest, so it loops and crossfades cleanly", () => {
-    const clip = buildClip("wave", rig)
-    for (const track of clip.tracks)
-      for (const q of [track.rotations[0]!, track.rotations.at(-1)!]) expect(Math.abs(q[3]!)).toBeCloseTo(1, 6)
+  it("the wave starts and ends on idle's first pose, so they loop and crossfade cleanly", () => {
+    const wave = buildClip("wave", rig)
+    const idle = buildClip("idle", rig)
+    for (const track of wave.tracks) {
+      const stance = track.bone.startsWith("upperarm01")
+        ? idle.tracks.find((other) => other.bone === track.bone)!.rotations[0]!
+        : [0, 0, 0, 1]
+      for (const q of [track.rotations[0]!, track.rotations.at(-1)!])
+        expect(Math.abs(q.reduce((sum, value, k) => sum + value * stance[k]!, 0))).toBeCloseTo(1, 4)
+    }
   })
 })
