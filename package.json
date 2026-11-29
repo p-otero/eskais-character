@@ -36,6 +36,7 @@
     "assets/anny/anny.bin",
     "assets/hair/hair.bin",
     "LICENSES.md",
+    "LICENSE-APACHE-2.0.txt",
     "CHANGELOG.md"
   ],
   "type": "module",

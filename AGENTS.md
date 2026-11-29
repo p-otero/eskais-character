@@ -143,14 +143,15 @@ is held out for evaluation. Never evaluate on a training seed.
   MediaPipe, and `dist/worker.js` is self-contained so bundlers that only copy it still work. The package's own model
   files ship under `assets/` and are resolved with `new URL(…, import.meta.url)` on the main thread.
 - `bun run check:package` runs publint and Are the Types Wrong; `bun run test:consumers` installs the packed package
-  into fresh Vite, Next.js (Turbopack and webpack) and bun apps and scans in Chrome. Both run in CI.
+  into fresh Vite (build and dev server), Next.js (Turbopack and webpack) and bun apps and scans in Chrome, then
+  checks on the Vite build what a site needs (`tooling/package/site-checks.ts`). Both run in CI.
 - `src/version.ts` must equal `package.json`'s version (a test checks it): the CDN fallback for the package's own
   assets is pinned to it.
-- Releases: bump the version in `package.json`, `src/version.ts` and `CHANGELOG.md`, merge to main, then push a
-  `v<version>` tag. `.github/workflows/publish.yml` publishes with npm trusted publishing (OIDC, provenance); there
-  is no npm token in the repository. Never publish, tag or release without the owner's go-ahead.
+- Releases: bump the version in `package.json`, `src/version.ts` and `CHANGELOG.md`, merge to main, then publish a
+  GitHub release whose tag is `v<version>` on main. `.github/workflows/publish.yml` runs every check and publishes to
+  npm with provenance, using the repository secret `NPM_TOKEN`; a version already on npm is skipped. Never publish,
+  tag or release without the owner's go-ahead.
 
 ## Git
 
-Commit as the repository's configured author. The repository is private: don't make it public, publish to npm or
-create releases without the owner's explicit authorisation. Generic names only.
+Commit as the repository's configured author. The repository is public: don't publish to npm or create releases without the owner's explicit authorisation. Generic names only.

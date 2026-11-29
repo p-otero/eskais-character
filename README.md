@@ -20,10 +20,11 @@ ESM only, for browsers and Electron renderers (WebGL2 required).
 ```ts
 import { createScanEngine } from "eskais-character"
 
-const engine = createScanEngine() // starts the worker and loads the models
+const engine = createScanEngine() // nothing runs or downloads until the first scan
 const controller = new AbortController()
 
 for await (const event of engine.scan({ face: faceFile, body: bodyFile }, { signal: controller.signal })) {
+  if (event.type === "download") showDownload(event.loaded / event.total) // before the first scan only
   if (event.type === "landmarks") drawPoints(event.points) // x, y pairs normalised to the photo
   if (event.type === "mask") setMask(event) // { source, width, height, data }: person confidence 0-255, ≤ 256 px
   if (event.type === "model") viewer.load(event.glb) // once: the base character with every morph target
@@ -35,6 +36,17 @@ for await (const event of engine.scan({ face: faceFile, body: bodyFile }, { sign
 // Another look, without the photo:
 const clay = await engine.restyle(character, { style: "clay", stylize: 0.8, hair: "ponytail" })
 ```
+
+- **Start.** Importing the package and creating an engine do nothing, so both are safe while prerendering. The first
+  `scan()` starts the worker and downloads the models, with `download` events; `engine.load({ signal, onProgress })`
+  does it earlier. Nothing is fetched on a browser that can't scan, or during later scans.
+- **Errors** are a final event: `unsupported` (no workers, WebAssembly or OffscreenCanvas, or an insecure page),
+  `webgl2-unavailable`, `offline`, `asset-load`, `asset-integrity`, `no-face`, `unreadable-image`, `worker`, `internal`.
+  The same engine can scan again after any of them.
+- **Cancel** with the `AbortSignal`: the iterator throws its `AbortError`, and a download nobody else waits for stops.
+- **Memory.** `engine.dispose()` stops the worker and frees everything; the engine stays usable and loads again from the
+  HTTP cache. Photos are scaled to at most 2048 px before processing.
+- **Phones.** Pass `poseModel: "lite"` for a 3.6 MB smaller download.
 
 With three.js, `styleCharacter(gltf.scene)` from `eskais-character/three` builds the style the GLB was exported with
 (toon ramp, rim light, outline). With React, `useCharacterScan(engine)` from `eskais-character/react` maps the events
@@ -69,14 +81,15 @@ yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
 - **It has a face**: fitted face modifiers plus the 52 ARKit-named expression morph targets, so it can be animated.
 - **Runs entirely in a browser or Electron** on an ordinary PC, and on phones where possible: WASM, WebGL or WebGPU,
   Web Workers. No Python at runtime (Python is used only at build time to bake the Anny assets).
-- **Commercial-safe licences only.** See [`LICENSES.md`](LICENSES.md) and [`docs/licences.md`](docs/licences.md).
+- **Commercial-safe licences only.** See [`LICENSES.md`](LICENSES.md) and [`docs/licences.md`](https://github.com/p-otero/eskais-character/blob/main/docs/licences.md).
   SMPL, SMPL-X and anything trained on SMPL or Max Planck data are forbidden.
 
-| Module                    | What it is                                                         |
-| ------------------------- | ------------------------------------------------------------------ |
-| `eskais-character/scan`   | `scanCharacter({ face, body }, { signal })`: photos → event stream |
-| `eskais-character/motion` | later: rig, glTF clips, retargeting                                |
-| `eskais-character/react`  | `useCharacterScan(engine)`: maps scan events to props              |
+| Module                    | What it is                                                     |
+| ------------------------- | -------------------------------------------------------------- |
+| `eskais-character`        | `createScanEngine()`, `scanCharacter()`: photos → event stream |
+| `eskais-character/three`  | `styleCharacter(scene)`: the toon materials for a character    |
+| `eskais-character/motion` | later: rig, glTF clips, retargeting                            |
+| `eskais-character/react`  | `useCharacterScan(engine)`: maps scan events to props          |
 
 ## Privacy rules (hard constraints)
 
@@ -90,7 +103,7 @@ yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
    people rendered by `tooling/synth` from Anny with known parameters. CI fails on any image the generator did not
    produce.
 
-## Try it on your own photo
+## Try it on your own photo (in a checkout of the repository)
 
 A local-only check with a real photo. Nothing is uploaded, saved or committed.
 
@@ -112,7 +125,8 @@ the synthetic generator did not produce.
 
 ## Status
 
-Spike. See [`docs/spike-report.md`](docs/spike-report.md).
+0.1: early. The API can change between minor versions. How it was built and measured:
+[`docs/spike-report.md`](https://github.com/p-otero/eskais-character/blob/main/docs/spike-report.md).
 
 ## Licence
 
