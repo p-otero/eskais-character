@@ -1,7 +1,8 @@
 name: Publish
 
-# Publishing a GitHub release from main publishes that version to npm, with provenance. The npm token is the repository
-# secret NPM_TOKEN and is only in the environment of the publish step. A version already on npm is skipped.
+# Publishing a GitHub release from main publishes that version to npm, with provenance. The npm token is the secret
+# NPM_TOKEN of the npm environment, which only v* tags can use, and only the publish step sees it. A version already on
+# npm is skipped.
 
 on:
   release:
@@ -17,6 +18,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: npm
     timeout-minutes: 45
     permissions:
       contents: read
