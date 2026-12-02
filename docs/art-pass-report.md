@@ -9,7 +9,7 @@ checked by the image guard.
 - **Four styles**, exposed through `engine.restyle(character, { style, stylize, outfit, hair, colors })` and
   `scan(input, { look })`: `soft-toon`, `cel-outline`, `low-poly`, `clay`. A style is data (ramp steps and levels,
   outline width and colour, rim strength, flat shading, saturation, clay tint) carried in every material's
-  `extras.eskais`. `eskais-character/three` (new subpath, three as an optional peer) turns it into `MeshToonMaterial`
+  `extras.eskais`. `@eskais/character/three` (new subpath, three as an optional peer) turns it into `MeshToonMaterial`
   with the ramp as a gradient map, a colour-tinted rim light, and an **inverted-hull outline**, chosen over a
   post-process edge pass for mobile: the hull is one more vertex pass per mesh with front faces culled, while an edge
   pass needs full-resolution depth and normal targets and a full-screen pass every frame. The hull follows morphs and

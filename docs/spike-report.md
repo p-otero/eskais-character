@@ -209,7 +209,7 @@ no terms beyond Apache-2.0.
 ## Proposed public API (contract with the UI library)
 
 ```ts
-// eskais-character/scan
+// @eskais/character/scan
 const engine = createScanEngine({
   assetUrls?: Partial<Record<AssetId, string>>, // self-host the same bytes; SHA-256 still enforced
   delegate?: "auto" | "CPU" | "GPU",              // auto: GPU on hardware WebGL, CPU on software
@@ -241,7 +241,7 @@ interface Character {
 }
 type ScanStage = "load" | "detect-face" | "detect-body" | "fit-body" | "fit-face" | "colors" | "hair" | "export"
 
-// eskais-character/react
+// @eskais/character/react
 const scan = useCharacterScan(engine)
 // { status, stage, progress, landmarks: { face, body }, model, weights, character, error, start(input, options), cancel() }
 // reduceScan(state, action) is exported too, for hosts without React.
@@ -296,7 +296,7 @@ headroom because CI runners are slower than the machine that wrote them.
    calibration, and widen the synthetic set (clothes, perspective, lighting, hair occlusion).
 4. **Hair catalogue:** import MakeHuman "Hair 01" (CC0) as GLB proxies fitted to the head, keep the procedural
    styles as fallback, add `engine.restyle`.
-5. **Rig for motion:** export Anny's bone orientations, then `eskais-character/motion` with glTF clips and
+5. **Rig for motion:** export Anny's bone orientations, then `@eskais/character/motion` with glTF clips and
    retargeting from CMU mocap (commercial-safe, not resold) or the project's own recordings.
 6. **Size:** quantize the body basis further (int8) and offer the lite pose model by default on mobile (−3.3 MB).
 

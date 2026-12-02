@@ -11,7 +11,7 @@ const manifest = JSON.parse(readFileSync(join(import.meta.dirname, "../../packag
 describe("package", () => {
   it("pins the CDN fallback of its own assets to its own version", () => {
     expect(packageVersion).toBe(manifest.version)
-    expect(pinnedAssets.annyModel.url).toContain(`eskais-character@${manifest.version}/assets/`)
-    expect(pinnedAssets.hairModel.url).toContain(`eskais-character@${manifest.version}/assets/`)
+    expect(pinnedAssets.annyModel.url).toContain(`@eskais/character@${manifest.version}/assets/`)
+    expect(pinnedAssets.hairModel.url).toContain(`@eskais/character@${manifest.version}/assets/`)
   })
 })

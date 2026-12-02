@@ -19,7 +19,7 @@ export interface ScanEngineOptions {
   poseModel?: "lite" | "full"
   /**
    * Where the worker script is served, for bundlers that don't emit `new Worker(new URL(…, import.meta.url))` targets
-   * (bun's): copy `eskais-character/worker` (dist/worker.js) to your static files and point here. Same origin only.
+   * (bun's): copy `@eskais/character/worker` (dist/worker.js) to your static files and point here. Same origin only.
    */
   workerUrl?: string | URL
   /** Creates the worker yourself; overrides `workerUrl`. */

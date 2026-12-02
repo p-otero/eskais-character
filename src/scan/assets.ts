@@ -28,7 +28,7 @@ const mediapipe = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wa
 const models = "https://storage.googleapis.com/mediapipe-models"
 // The package's own assets, from the published package on the CDN. Only a fallback: the engine resolves the copies the
 // host's bundler emits (src/scan/asset-urls.ts) and uses those first.
-const ownAssets = `https://cdn.jsdelivr.net/npm/eskais-character@${packageVersion}/assets`
+const ownAssets = `https://cdn.jsdelivr.net/npm/@eskais/character@${packageVersion}/assets`
 
 export const pinnedAssets: Record<AssetId, PinnedAsset> = {
   mediapipeLoader: {

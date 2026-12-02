@@ -1,4 +1,4 @@
-import { createScanEngine, type ScanEvent } from "eskais-character"
+import { createScanEngine, type ScanEvent } from "@eskais/character"
 const out = document.getElementById("out")!
 const log: string[] = []
 const engine = createScanEngine({ delegate: "CPU", workerUrl: "/worker.js" })

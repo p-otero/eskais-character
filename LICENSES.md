@@ -1,6 +1,6 @@
 # Third-party notices
 
-eskais-character is licensed under MIT (see `LICENSE`). It ships or downloads the following third-party
+@eskais/character is licensed under MIT (see `LICENSE`). It ships or downloads the following third-party
 works. Details, sources and the dates they were checked are in [`docs/licences.md`](docs/licences.md).
 
 - **NAVER Anny** — Copyright (c) 2025 NAVER Corp., Apache License 2.0. <https://github.com/naver/anny>.

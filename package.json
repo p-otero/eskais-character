@@ -1,5 +1,5 @@
 {
-  "name": "eskais-character",
+  "name": "@eskais/character",
   "version": "0.1.0",
   "description": "Photos to a stylised, rigged 3D character with a face, entirely in the browser: MediaPipe landmarks, an Anny body fit, toon styles and a GLB with morph targets.",
   "keywords": [
