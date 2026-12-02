@@ -46,9 +46,9 @@ jobs:
         # 404 means no; anything but 200 or 404 (npm down) fails instead of guessing.
         run: |
           version="$(node -p "require('./package.json').version")"
-          status="$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/eskais-character/$version")"
+          status="$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@eskais%2Fcharacter/$version")"
           case "$status" in
-            200) echo "published=true" >> "$GITHUB_OUTPUT"; echo "eskais-character@$version is already on npm." ;;
+            200) echo "published=true" >> "$GITHUB_OUTPUT"; echo "@eskais/character@$version is already on npm." ;;
             404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
             *) echo "npm answered $status"; exit 1 ;;
           esac

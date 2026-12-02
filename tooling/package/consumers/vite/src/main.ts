@@ -1,4 +1,4 @@
-import { createScanEngine, type ScanEvent } from "eskais-character"
+import { createScanEngine, type ScanEvent } from "@eskais/character"
 // `?manual` only exposes the package, for the site checks (tooling/package/site-checks.ts).
 const manual = location.search === "?manual"
 Object.assign(globalThis, { createScanEngine })

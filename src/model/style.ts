@@ -1,5 +1,5 @@
 // Visual style presets. A preset is data: the GLB carries it in its materials' `extras.eskais`, the reference three.js
-// materials (`eskais-character/three`) and the repo's software renderer both read the same numbers, so a style looks
+// materials (`@eskais/character/three`) and the repo's software renderer both read the same numbers, so a style looks
 // the same wherever it is drawn.
 
 export const styleIds = ["soft-toon", "cel-outline", "low-poly", "clay"] as const

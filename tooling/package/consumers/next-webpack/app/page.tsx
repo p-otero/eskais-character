@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useState } from "react"
-import { createScanEngine, type ScanEvent } from "eskais-character"
+import { createScanEngine, type ScanEvent } from "@eskais/character"
 
 export default function Page() {
   const [text, setText] = useState("starting")

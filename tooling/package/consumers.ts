@@ -53,7 +53,7 @@ function app(name: string, manifest: Record<string, unknown>, folder = name) {
   return dir
 }
 
-const dependency = { "eskais-character": `file:../${tarball}` }
+const dependency = { "@eskais/character": `file:../${tarball}` }
 const results: Record<string, string> = {}
 
 async function resultIn(page: import("playwright").Page, browser: import("playwright").Browser) {
@@ -100,7 +100,7 @@ if (only.includes("bun")) {
   run("bun", ["build", "./index.html", "--outdir", "out", "--minify"], dir)
   // bun doesn't emit `new URL(…, import.meta.url)` targets: the worker is copied by hand (workerUrl), the model files
   // come from the package's pinned CDN copy, which serve.mjs answers from this checkout.
-  cpSync(join(dir, "node_modules/eskais-character/dist/worker.js"), join(dir, "out/worker.js"))
+  cpSync(join(dir, "node_modules/@eskais/character/dist/worker.js"), join(dir, "out/worker.js"))
   for (const file of readdirSync(join(dir, "public"))) cpSync(join(dir, "public", file), join(dir, "out", file))
   const { browser, page } = await openPage(join(dir, "out"), "index.html")
   results["bun build (workerUrl + CDN assets)"] = await resultIn(page, browser)

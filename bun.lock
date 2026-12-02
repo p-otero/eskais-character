@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "eskais-character",
+      "name": "@eskais/character",
       "devDependencies": {
         "@arethetypeswrong/cli": "0.18.5",
         "@mediapipe/tasks-vision": "1.2.3",

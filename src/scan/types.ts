@@ -1,4 +1,4 @@
-// Public types of `eskais-character/scan`: the contract with the UI library.
+// Public types of `@eskais/character/scan`: the contract with the UI library.
 
 import type { Phenotype } from "../model/anny.ts"
 import type { HairLength } from "../model/hair.ts"

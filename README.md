@@ -1,4 +1,4 @@
-# eskais-character
+# @eskais/character
 
 A local, in-browser engine that turns photos into a **stylised, rigged character with a face**, and later animates
 it. Nothing is processed in the cloud.
@@ -9,8 +9,8 @@ live in the Eskais UI component library (`ModelViewer`, `ModelScan`), which cons
 ## Install
 
 ```sh
-npm install eskais-character
-# optional peers: react (for eskais-character/react), three (for eskais-character/three)
+npm install @eskais/character
+# optional peers: react (for @eskais/character/react), three (for @eskais/character/three)
 ```
 
 ESM only, for browsers and Electron renderers (WebGL2 required).
@@ -18,7 +18,7 @@ ESM only, for browsers and Electron renderers (WebGL2 required).
 ## Use
 
 ```ts
-import { createScanEngine } from "eskais-character"
+import { createScanEngine } from "@eskais/character"
 
 const engine = createScanEngine() // nothing runs or downloads until the first scan
 const controller = new AbortController()
@@ -52,26 +52,26 @@ The character's GLB carries two clips, `idle` and `wave`, posed for its own body
 room for, and both clips start and end on the same stance. With no clip playing the skeleton is in its A-pose, so play
 `idle` or hold its first frame. The `model` event's GLB (for live morphing) has none.
 
-With three.js, `styleCharacter(gltf.scene)` from `eskais-character/three` builds the style the GLB was exported with
-(toon ramp, rim light, outline). With React, `useCharacterScan(engine)` from `eskais-character/react` maps the events
+With three.js, `styleCharacter(gltf.scene)` from `@eskais/character/three` builds the style the GLB was exported with
+(toon ramp, rim light, outline). With React, `useCharacterScan(engine)` from `@eskais/character/react` maps the events
 to state.
 
 ### Bundlers and where the files come from
 
-| File                                                       | Size                                           | Where it comes from                                                                                 |
-| ---------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Scan worker (`dist/worker.js`, MediaPipe Tasks bundled in) | 0.46 MB (0.15 MB gzip)                         | Your bundler, from the package                                                                      |
-| Body model (`assets/anny/anny.bin`)                        | 5.2 MB (1.1 MB brotli)                         | Your bundler, from the package; fallback `cdn.jsdelivr.net/npm/eskais-character@<version>/assets/…` |
-| Hair styles (`assets/hair/hair.bin`)                       | 0.37 MB (0.19 MB brotli)                       | Same as the body model                                                                              |
-| MediaPipe WASM and loader                                  | 15 MB (2.9 MB brotli)                          | `cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm/`                                          |
-| Face and pose models                                       | 3.8 + 9.4 MB (5.8 MB with `poseModel: "lite"`) | `storage.googleapis.com/mediapipe-models/…/float16/1/`                                              |
+| File                                                       | Size                                           | Where it comes from                                                                                  |
+| ---------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Scan worker (`dist/worker.js`, MediaPipe Tasks bundled in) | 0.46 MB (0.15 MB gzip)                         | Your bundler, from the package                                                                       |
+| Body model (`assets/anny/anny.bin`)                        | 5.2 MB (1.1 MB brotli)                         | Your bundler, from the package; fallback `cdn.jsdelivr.net/npm/@eskais/character@<version>/assets/…` |
+| Hair styles (`assets/hair/hair.bin`)                       | 0.37 MB (0.19 MB brotli)                       | Same as the body model                                                                               |
+| MediaPipe WASM and loader                                  | 15 MB (2.9 MB brotli)                          | `cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm/`                                           |
+| Face and pose models                                       | 3.8 + 9.4 MB (5.8 MB with `poseModel: "lite"`) | `storage.googleapis.com/mediapipe-models/…/float16/1/`                                               |
 
 Every file is checked against a pinned size and SHA-256 before use, wherever it comes from. To serve everything
 yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
 
 - **Vite** (dev and build), **webpack** and **Next.js** (Turbopack): nothing to configure. The worker and the model
   files are found through `new URL(…, import.meta.url)`, and the bundler emits them.
-- **bun build** doesn't emit those files: copy `node_modules/eskais-character/dist/worker.js` to your static files
+- **bun build** doesn't emit those files: copy `node_modules/@eskais/character/dist/worker.js` to your static files
   and pass `createScanEngine({ workerUrl: "/worker.js" })`. The model files then come from the pinned CDN copy, or pass
   `assetUrls` for your own copies.
 - A Content-Security-Policy needs `worker-src 'self' blob:`, `script-src 'self' 'wasm-unsafe-eval' blob:` and
@@ -88,12 +88,12 @@ yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
 - **Commercial-safe licences only.** See [`LICENSES.md`](LICENSES.md) and [`docs/licences.md`](https://github.com/p-otero/eskais-character/blob/main/docs/licences.md).
   SMPL, SMPL-X and anything trained on SMPL or Max Planck data are forbidden.
 
-| Module                    | What it is                                                     |
-| ------------------------- | -------------------------------------------------------------- |
-| `eskais-character`        | `createScanEngine()`, `scanCharacter()`: photos → event stream |
-| `eskais-character/three`  | `styleCharacter(scene)`: the toon materials for a character    |
-| `eskais-character/motion` | later: rig, glTF clips, retargeting                            |
-| `eskais-character/react`  | `useCharacterScan(engine)`: maps scan events to props          |
+| Module                     | What it is                                                     |
+| -------------------------- | -------------------------------------------------------------- |
+| `@eskais/character`        | `createScanEngine()`, `scanCharacter()`: photos → event stream |
+| `@eskais/character/three`  | `styleCharacter(scene)`: the toon materials for a character    |
+| `@eskais/character/motion` | later: rig, glTF clips, retargeting                            |
+| `@eskais/character/react`  | `useCharacterScan(engine)`: maps scan events to props          |
 
 ## Privacy rules (hard constraints)
 

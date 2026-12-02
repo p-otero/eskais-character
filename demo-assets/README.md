@@ -28,7 +28,7 @@ library's `ModelScan` / `ModelViewer` docs. CC0 (see `LICENSE.md`). Regenerate w
   them. With no animation playing the skeleton is in its A-pose: show `idle` paused at 0 instead. 104-joint skeleton (Anny's
   rig), rest A-pose.
 - Materials carry the style in `extras.eskais` (`role`, `style` preset). `styleCharacter(scene)` from
-  `eskais-character/three` builds the toon materials and outline; the plain glTF materials work too.
+  `@eskais/character/three` builds the toon materials and outline; the plain glTF materials work too.
 
 ## Replaying the scan
 

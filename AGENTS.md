@@ -6,7 +6,7 @@ Rules for anyone, human or agent, changing this repository. `bun run verify` run
 
 A local, in-browser engine that turns photos into a stylised, rigged character with a face. It produces data (scan
 events, morph-target weights, colours, a hair choice, a GLB) and knows nothing about screens; the UI lives in the
-Eskais UI library. Modules: `eskais-character/scan`, `eskais-character/motion`, `eskais-character/react`.
+Eskais UI library. Modules: `@eskais/character/scan`, `@eskais/character/motion`, `@eskais/character/react`.
 
 Runtime code (`src/**`) runs in browsers, Web Workers and Electron renderers: WASM, WebGL or WebGPU, no Node or Bun
 APIs, no Python. Python is allowed only at build time (`tooling/bake`).
@@ -139,7 +139,7 @@ is held out for evaluation. Never evaluate on a training seed.
 
 ## Package and release
 
-- Published as `eskais-character` (ESM only). `bun run build` (tsdown) writes `dist/`: the public entries never import
+- Published as `@eskais/character` (ESM only). `bun run build` (tsdown) writes `dist/`: the public entries never import
   MediaPipe, and `dist/worker.js` is self-contained so bundlers that only copy it still work. The package's own model
   files ship under `assets/` and are resolved with `new URL(…, import.meta.url)` on the main thread.
 - `bun run check:package` runs publint and Are the Types Wrong; `bun run test:consumers` installs the packed package
