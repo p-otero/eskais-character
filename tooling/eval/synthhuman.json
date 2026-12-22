@@ -1,0 +1,882 @@
+{
+  "source": "https://github.com/microsoft/DAViD",
+  "mirror": "https://huggingface.co/datasets/Voxel51/SynthHuman",
+  "revision": "dfbddf2ca70dbdedba89c055db539b025707c3a0",
+  "licence": "CDLA-Permissive-2.0",
+  "faces": [
+    {
+      "id": "00216",
+      "path": "data/data_14/rgb_0000216.png",
+      "bytes": 227162,
+      "sha256": "0d6cfe600c62f8327eb4a8caf7a82828e1596a9b5a536fe6df414023bc6efed6",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "00223",
+      "path": "data/data_7/rgb_0000223.png",
+      "bytes": 268069,
+      "sha256": "2682a8ca890b614be8a44ece98c44e1171a9241c11bda1d6957375a1f38b724e",
+      "hair": {
+        "length": "long",
+        "styles": ["braid", "long"]
+      }
+    },
+    {
+      "id": "00242",
+      "path": "data/data_17/rgb_0000242.png",
+      "bytes": 229352,
+      "sha256": "c752f2b54849e4df7112f16b2038956dff86589e8e46ee27f4cacfd6a4a5b93d",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part", "ponytail"]
+      }
+    },
+    {
+      "id": "00246",
+      "path": "data/data_13/rgb_0000246.png",
+      "bytes": 263831,
+      "sha256": "5889be5e7a9e75e13f9dedded3e03ced0a8665b6b82dfc8db6edd7ab2bed4f9d",
+      "hair": {
+        "length": "short",
+        "styles": ["afro"]
+      }
+    },
+    {
+      "id": "00663",
+      "path": "data/data_10/rgb_0000663.png",
+      "bytes": 261308,
+      "sha256": "98074d96dfc323a18d6c098ebc3ea620fdc413224d82ec2b9a6bd2e1c95f4700",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "00699",
+      "path": "data/data_0/rgb_0000699.png",
+      "bytes": 305048,
+      "sha256": "f06c68bba0428e961992531c8e7c865bd893e874c09c11fd37250edf8236c179",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "00782",
+      "path": "data/data_3/rgb_0000782.png",
+      "bytes": 320250,
+      "sha256": "b66cb0a00d7dc439f231cc0b275871c2b5b92d4f115612a4ef5a0f3adf42de5b",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "01050",
+      "path": "data/data_1/rgb_0001050.png",
+      "bytes": 205980,
+      "sha256": "57e23b008584efc767bb71543ed0a78db5304a1b2023092879df156a5f79e8b5",
+      "hair": {
+        "length": "none",
+        "styles": ["none", "buzz"]
+      }
+    },
+    {
+      "id": "01368",
+      "path": "data/data_7/rgb_0001368.png",
+      "bytes": 229126,
+      "sha256": "09b9acfb24f62b766466fc91fb40e066ee6d4fd7abc1182821472fe7f363fbf9",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "01464",
+      "path": "data/data_6/rgb_0001464.png",
+      "bytes": 300045,
+      "sha256": "ea02bc5cc8e00b7a75a83f5b91fce174bdf88463ac55996b13a9760a3918469e",
+      "hair": {
+        "length": "medium",
+        "styles": ["afro"]
+      }
+    },
+    {
+      "id": "01649",
+      "path": "data/data_13/rgb_0001649.png",
+      "bytes": 258105,
+      "sha256": "529c68787ba704355c33e0fa3d31180b4f64462806707d4ed60fe0f9ef5931d1",
+      "hair": {
+        "length": "short",
+        "styles": ["afro"]
+      }
+    },
+    {
+      "id": "01680",
+      "path": "data/data_2/rgb_0001680.png",
+      "bytes": 244504,
+      "sha256": "9cc9f64789cb65861aba3265710f5549445d2b5b65eed88970701f502c92fd99",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "01892",
+      "path": "data/data_12/rgb_0001892.png",
+      "bytes": 272713,
+      "sha256": "6795df06b7231626e2730e5714f6383e7bfdfa29d450659a52773b647a6d18b8",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "01990",
+      "path": "data/data_0/rgb_0001990.png",
+      "bytes": 287801,
+      "sha256": "94bcf60b94a41efdff64bdba331f20635725143e3b42dbfdbf08f71db07343f1",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail"]
+      }
+    },
+    {
+      "id": "02043",
+      "path": "data/data_5/rgb_0002043.png",
+      "bytes": 241602,
+      "sha256": "a4ad26976d0281ddd103426dc9a50586a90fc2ddc1db6c48471f451eca2cb691",
+      "hair": {
+        "length": "buzz",
+        "styles": ["buzz", "crop"]
+      }
+    },
+    {
+      "id": "02100",
+      "path": "data/data_14/rgb_0002100.png",
+      "bytes": 201863,
+      "sha256": "2cd9e513b65387878f86ef5baa575c3d327d90bcd11d58218b068b394a586422",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "02453",
+      "path": "data/data_13/rgb_0002453.png",
+      "bytes": 274133,
+      "sha256": "acd33a478928efd445d39088515014734e8b521e749f0335b71504462dc4fb73",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "02581",
+      "path": "data/data_10/rgb_0002581.png",
+      "bytes": 223605,
+      "sha256": "f4d979c8f2af50939383d88bf5e0a45ab98e2ace56df20ca84b66bc0b4b5d24f",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob", "fringe-bob"]
+      }
+    },
+    {
+      "id": "02884",
+      "path": "data/data_12/rgb_0002884.png",
+      "bytes": 194811,
+      "sha256": "4c94af7b2438d9b14530d41eacde8b4498f4b13402c1529c301e1b12f7199136",
+      "hair": {
+        "length": "none",
+        "styles": ["none"]
+      }
+    },
+    {
+      "id": "03205",
+      "path": "data/data_10/rgb_0003205.png",
+      "bytes": 363820,
+      "sha256": "cc9c8f721f491ac8b67886996446f3582642e2c058aa38bcda7a12a132cbed0d",
+      "hair": {
+        "length": "medium",
+        "styles": ["afro"]
+      }
+    },
+    {
+      "id": "03414",
+      "path": "data/data_15/rgb_0003414.png",
+      "bytes": 248246,
+      "sha256": "e824bfb4f80f5492f08712afa8f415abecbd747ae05e9aa96822fe0748bc4844",
+      "hair": {
+        "length": "buzz",
+        "styles": ["buzz", "crop"]
+      }
+    },
+    {
+      "id": "03542",
+      "path": "data/data_4/rgb_0003542.png",
+      "bytes": 233797,
+      "sha256": "19eaeeaa81a1b2808efe87661300cd38bf3ec4b644931b47ac51371950546ecf",
+      "hair": {
+        "length": "short",
+        "styles": ["afro"]
+      }
+    },
+    {
+      "id": "03551",
+      "path": "data/data_20/rgb_0003551.png",
+      "bytes": 189923,
+      "sha256": "5b35930d3467220a82224f6d96b7d1d67bc2e2856dfe551c90989ba2f35bea9f",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "03990",
+      "path": "data/data_15/rgb_0003990.png",
+      "bytes": 222542,
+      "sha256": "1a980503c56e446c5f7381427ad51fb7217bf3a9b7b1ea513fdcdd64d5386a69",
+      "hair": {
+        "length": "none",
+        "styles": ["none", "buzz"]
+      }
+    },
+    {
+      "id": "04305",
+      "path": "data/data_6/rgb_0004305.png",
+      "bytes": 276634,
+      "sha256": "2d6d660a459e55c2ea5956f33a03ae5f4d6e00f2e42f76beb601e0f9b4e5500e",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "04328",
+      "path": "data/data_20/rgb_0004328.png",
+      "bytes": 260864,
+      "sha256": "7fdac1e3838bac6e8db619a1cf15c6cb0210947489d08d62d24bbee59a773286",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "04511",
+      "path": "data/data_11/rgb_0004511.png",
+      "bytes": 238506,
+      "sha256": "5c9b8f822d053c1e5e0245f15dd734378ada5510eec92ab8ddb66f9a27800177",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "04654",
+      "path": "data/data_6/rgb_0004654.png",
+      "bytes": 248457,
+      "sha256": "075db3eb759b012bc42237bb735afdd9ecc50e93ae798fcaaf1b97144f2f4ce4",
+      "hair": {
+        "length": "medium",
+        "styles": ["fringe-bob"]
+      }
+    }
+  ],
+  "seen": [
+    {
+      "id": "00063",
+      "path": "data/data_17/rgb_0000063.png",
+      "bytes": 243112,
+      "sha256": "6202424b09b369c3ab8ac0711e76304d806d0213ccb87b8318b45dd9c14cd41a",
+      "hair": {
+        "length": "medium",
+        "styles": ["fringe-bob", "bob"]
+      }
+    },
+    {
+      "id": "00121",
+      "path": "data/data_12/rgb_0000121.png",
+      "bytes": 234977,
+      "sha256": "94147b8b546878ca3828fdf7a92f4be533136d973773feed834696ea0eae0c1c",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail"]
+      }
+    },
+    {
+      "id": "00152",
+      "path": "data/data_8/rgb_0000152.png",
+      "bytes": 368344,
+      "sha256": "3c9cd0c094ad2ea6fa9cedd2bbb2c19228d49d489f094fdb257982ae32afbb55",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob", "fringe-bob"]
+      }
+    },
+    {
+      "id": "00397",
+      "path": "data/data_0/rgb_0000397.png",
+      "bytes": 278321,
+      "sha256": "6e344c7ae0261f235d5d83c3c14b192dd37072accc76f6f29ed3eca9c4e8141e",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "00428",
+      "path": "data/data_13/rgb_0000428.png",
+      "bytes": 252782,
+      "sha256": "3f7eb65a56dcb35ac34b35b39a5780e1de8c51a0e1340dd455f6816d73fe292a",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "00452",
+      "path": "data/data_5/rgb_0000452.png",
+      "bytes": 314506,
+      "sha256": "921dba1c3a355f4eb37cf957629aeaf9ddc1300617bd274e91306fe329fde4c8",
+      "hair": {
+        "length": "buzz",
+        "styles": ["buzz", "none"]
+      }
+    },
+    {
+      "id": "00549",
+      "path": "data/data_10/rgb_0000549.png",
+      "bytes": 240530,
+      "sha256": "4847514882eca5866b525b484d6016696b159824fa43ffd305752e192deebf93",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "00703",
+      "path": "data/data_16/rgb_0000703.png",
+      "bytes": 305792,
+      "sha256": "e899e7e85595ae13a3d272a80942d4d3b3a6f70ce0073e6db423c3ca6ebf803b",
+      "hair": {
+        "length": "buzz",
+        "styles": ["buzz", "crop"]
+      }
+    },
+    {
+      "id": "00773",
+      "path": "data/data_13/rgb_0000773.png",
+      "bytes": 251658,
+      "sha256": "a3b28d2ef7217aab5ecaa769e809b62fb08859843ff232aec03d08c8cf49fd41",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "00863",
+      "path": "data/data_12/rgb_0000863.png",
+      "bytes": 262690,
+      "sha256": "a75f50d612bd62174ab765c6a334f699942f280b7cdca279e78467494e548655",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "01008",
+      "path": "data/data_6/rgb_0001008.png",
+      "bytes": 202889,
+      "sha256": "2b75ec1a1304c9edd717090b0e42f86b56dd6ceaa5c0c603832a696c731073f8",
+      "hair": {
+        "length": "none",
+        "styles": ["none", "buzz"]
+      }
+    },
+    {
+      "id": "01036",
+      "path": "data/data_13/rgb_0001036.png",
+      "bytes": 292580,
+      "sha256": "7685e7ab44d34153bce1092a2a5167e29bf794107a81ee7fade8f7d244b59483",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "01049",
+      "path": "data/data_7/rgb_0001049.png",
+      "bytes": 238481,
+      "sha256": "c14b40208089cf5c01f9b902ce53006559e936f2c69655d6901bb28f15ece15e",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob", "side-part"]
+      }
+    },
+    {
+      "id": "01089",
+      "path": "data/data_19/rgb_0001089.png",
+      "bytes": 254006,
+      "sha256": "7e7682cdf032e4eee23e75a80d1b08b1b2363e5f4f67896a5b2883bd223389ee",
+      "hair": {
+        "length": "medium",
+        "styles": ["afro", "bob"]
+      }
+    },
+    {
+      "id": "01134",
+      "path": "data/data_15/rgb_0001134.png",
+      "bytes": 247120,
+      "sha256": "60fb16e48f901628e2ffb2bd6dcbd6fe18c2538a029e271b98a1b6416dbb899e",
+      "hair": {
+        "length": "buzz",
+        "styles": ["buzz", "crop"]
+      }
+    },
+    {
+      "id": "01147",
+      "path": "data/data_16/rgb_0001147.png",
+      "bytes": 223757,
+      "sha256": "978c4727338fbcdd74e47d27a5b26d7ad3b884e91e8f08299698d268a0469242",
+      "hair": {
+        "length": "short",
+        "styles": ["side-part", "crop"]
+      }
+    },
+    {
+      "id": "01273",
+      "path": "data/data_9/rgb_0001273.png",
+      "bytes": 295237,
+      "sha256": "d025e64487c6afbc93ddebf744ffada3ea2706f20f27da9b03538de6bdb58448",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "01292",
+      "path": "data/data_16/rgb_0001292.png",
+      "bytes": 237039,
+      "sha256": "a55f23b501ac4fcf8e73603c93fd9de8f50cb3b8374fe8fac0d65cdf6f6df866",
+      "hair": {
+        "length": "long",
+        "styles": ["braid", "ponytail"]
+      }
+    },
+    {
+      "id": "01458",
+      "path": "data/data_1/rgb_0001458.png",
+      "bytes": 261274,
+      "sha256": "84a7f581f3b7601956170145150f3e894825a7d9e83bcc8af188bf957fe32c64",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "01565",
+      "path": "data/data_14/rgb_0001565.png",
+      "bytes": 205704,
+      "sha256": "200111ed6cd9c8d954d26d6ba16d84b6bb3d542056f6781c2935de06aeab38f3",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "01696",
+      "path": "data/data_6/rgb_0001696.png",
+      "bytes": 226647,
+      "sha256": "4b5c7698b10bd171dc9553cfb9b6d65392d79cd9283fdda7364aed5a1f958dd7",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail"]
+      }
+    },
+    {
+      "id": "01849",
+      "path": "data/data_4/rgb_0001849.png",
+      "bytes": 253655,
+      "sha256": "c6eff76d2f1ac6e16be762cbb84440951c48a8e28adfad8d39e0ef1008ee8275",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail"]
+      }
+    },
+    {
+      "id": "02056",
+      "path": "data/data_16/rgb_0002056.png",
+      "bytes": 261484,
+      "sha256": "d007fe528c1a783e660d090c1cda3434fd34e66c26cc95b5b473e8eb8666b9e7",
+      "hair": {
+        "length": "short",
+        "styles": ["afro"]
+      }
+    },
+    {
+      "id": "02330",
+      "path": "data/data_14/rgb_0002330.png",
+      "bytes": 214268,
+      "sha256": "f9b32b07858d08c6fa42c3680a8a4f79b2d9ac337923df5847d6243cc667ae1e",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail"]
+      }
+    },
+    {
+      "id": "02456",
+      "path": "data/data_13/rgb_0002456.png",
+      "bytes": 267034,
+      "sha256": "3d88f17968962cc7f1362c9166b4cf4f435f5d940c10ce3aa09c9760d4ee3ff8",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail", "crop"]
+      }
+    },
+    {
+      "id": "02577",
+      "path": "data/data_0/rgb_0002577.png",
+      "bytes": 327186,
+      "sha256": "60399000a2fcc69f2f696e82c18c0991e2de1f1e07fd0e963967632c9ad972b2",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    }
+  ],
+  "heldOut": [
+    {
+      "id": "02796",
+      "path": "data/data_12/rgb_0002796.png",
+      "bytes": 286226,
+      "sha256": "3d3ba4e59bef631d1fe5c4f4fde667444ec82441a4595a07f8d270e3d689fc93",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "02813",
+      "path": "data/data_17/rgb_0002813.png",
+      "bytes": 256690,
+      "sha256": "8df018c1b3ee22d878e33fffa185e0eb0bb66537192a02b468617624eec84737",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "02820",
+      "path": "data/data_15/rgb_0002820.png",
+      "bytes": 274820,
+      "sha256": "7ce8e34f7ed81053aab79d99554278af7b328f39ff0303c701022bacc656acb6",
+      "hair": {
+        "length": "none",
+        "styles": ["none", "buzz"]
+      }
+    },
+    {
+      "id": "02839",
+      "path": "data/data_3/rgb_0002839.png",
+      "bytes": 328644,
+      "sha256": "f096fecb7bfdd18babe534de64549b6268334a7fa730e181554f924d8ed05b18",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "ponytail"]
+      }
+    },
+    {
+      "id": "02973",
+      "path": "data/data_6/rgb_0002973.png",
+      "bytes": 198827,
+      "sha256": "a8d76f768a0f15dcb2166c88b6066a56db9e6ac51503e7fe14ac4a439263cea0",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "afro"]
+      }
+    },
+    {
+      "id": "03091",
+      "path": "data/data_20/rgb_0003091.png",
+      "bytes": 281342,
+      "sha256": "952a6b990c3b857dfe54118f963801ce52d04860c5ad1d32ba865313d2ed1c7b",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "03102",
+      "path": "data/data_13/rgb_0003102.png",
+      "bytes": 279531,
+      "sha256": "338d6fce8dbc0626911353d021f41fe62bcfaed4a60e3afca5c812982f49c398",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "03124",
+      "path": "data/data_3/rgb_0003124.png",
+      "bytes": 253884,
+      "sha256": "d3ef36d8467f7429a87e108d54bfba083e71d4d7b5a0ef317370edbab1fd4ec1",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "03133",
+      "path": "data/data_17/rgb_0003133.png",
+      "bytes": 217111,
+      "sha256": "f0582e898d1f985dc2eec2f24aeefbb017c01dd321cb6835cac7cea9ecba773d",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part", "ponytail"]
+      }
+    },
+    {
+      "id": "03154",
+      "path": "data/data_0/rgb_0003154.png",
+      "bytes": 318965,
+      "sha256": "b5700942ccb2ed68cb10d914ea081b45aba4c15773d129e7e94a3132ef1ace7f",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "03262",
+      "path": "data/data_18/rgb_0003262.png",
+      "bytes": 335883,
+      "sha256": "5d67e979b61a9b16d5c13e493d8f100bf38a5ebfe8ecf22489415355b1f087b1",
+      "hair": {
+        "length": "short",
+        "styles": ["afro", "crop"]
+      }
+    },
+    {
+      "id": "03317",
+      "path": "data/data_5/rgb_0003317.png",
+      "bytes": 221113,
+      "sha256": "7b4d388eb26d90b25ff457434a284f648200dde2c70fabd6c7ff9ef24909fab2",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "03356",
+      "path": "data/data_6/rgb_0003356.png",
+      "bytes": 335218,
+      "sha256": "70e5d6efe4799b43b23299459d712afe27acafa42239b5e3531d5385b806a3ef",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob", "fringe-bob"]
+      }
+    },
+    {
+      "id": "03451",
+      "path": "data/data_11/rgb_0003451.png",
+      "bytes": 275022,
+      "sha256": "dec7979270bd2db83abdb16b8dff2d7353da494825b98153a6cad3311fbc7c63",
+      "hair": {
+        "length": "medium",
+        "styles": ["afro"]
+      }
+    },
+    {
+      "id": "03452",
+      "path": "data/data_2/rgb_0003452.png",
+      "bytes": 210548,
+      "sha256": "b7e360a5b252edcc5013a684c755ce07d2aceed22b3be8468c230c027d59665b",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "03457",
+      "path": "data/data_10/rgb_0003457.png",
+      "bytes": 270145,
+      "sha256": "9c599facc777c418fe8b781dfce3abe69ec3a02d299a44059242169c89e83909",
+      "hair": {
+        "length": "short",
+        "styles": ["afro", "crop"]
+      }
+    },
+    {
+      "id": "03503",
+      "path": "data/data_9/rgb_0003503.png",
+      "bytes": 235439,
+      "sha256": "37db0598c9c16644d5cb62dd955a7d8a6f41eb34f4ce2861ade2ff2ee0ac64f2",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "03568",
+      "path": "data/data_16/rgb_0003568.png",
+      "bytes": 280397,
+      "sha256": "60399b2514fc781ae94553483ae2bd08f4cc2c5607d616bddf650ce123b5ab4c",
+      "hair": {
+        "length": "medium",
+        "styles": ["afro", "bob", "fringe-bob"]
+      }
+    },
+    {
+      "id": "03580",
+      "path": "data/data_5/rgb_0003580.png",
+      "bytes": 229252,
+      "sha256": "425ccfd4c94f1d8361b38f826732b7414c6d4b73f83a802389566d3b6cd9c687",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part"]
+      }
+    },
+    {
+      "id": "03598",
+      "path": "data/data_10/rgb_0003598.png",
+      "bytes": 230097,
+      "sha256": "a80f0ed294a98e6c1a04f72e2466f599a5d6c04da6a3b063c51e35d40a47187d",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "03605",
+      "path": "data/data_12/rgb_0003605.png",
+      "bytes": 263338,
+      "sha256": "d3bf6ddbcb52cc462bbe686337e14a1a002e14911ab74945831a7fec457a745e",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob", "fringe-bob", "ponytail"]
+      }
+    },
+    {
+      "id": "03695",
+      "path": "data/data_14/rgb_0003695.png",
+      "bytes": 274134,
+      "sha256": "d7e7e4a76fe503214410d99c65bf9c6ac250f3ab9bd05517928d793bb2bbce08",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "03745",
+      "path": "data/data_12/rgb_0003745.png",
+      "bytes": 252521,
+      "sha256": "c41fedb78718103aa04d8bbe6ea29d17eea6ad4e845b713072310d6a77603c7f",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail"]
+      }
+    },
+    {
+      "id": "03763",
+      "path": "data/data_1/rgb_0003763.png",
+      "bytes": 262631,
+      "sha256": "83f84ffbd5d0c9fe0a5611e09f911620f538de3945cb26f5a65da96080865205",
+      "hair": {
+        "length": "medium",
+        "styles": ["afro", "bob", "fringe-bob"]
+      }
+    },
+    {
+      "id": "04058",
+      "path": "data/data_18/rgb_0004058.png",
+      "bytes": 274938,
+      "sha256": "8516e82f6c688dc321550f9a525bb1067bce76361e1d608cf26033e86311fd2e",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "04110",
+      "path": "data/data_19/rgb_0004110.png",
+      "bytes": 182768,
+      "sha256": "05165dddd39e2a62785d2a299aba7e8365a9bbd77cca77ac9f9d93fb19cd797b",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "side-part", "buzz"]
+      }
+    },
+    {
+      "id": "04182",
+      "path": "data/data_12/rgb_0004182.png",
+      "bytes": 236219,
+      "sha256": "7f2156b22129c75eec92e425bc4fd0fdb9aa83dba557b7db7ce8f6f4d37e49b2",
+      "hair": {
+        "length": "long",
+        "styles": ["ponytail"]
+      }
+    },
+    {
+      "id": "04253",
+      "path": "data/data_5/rgb_0004253.png",
+      "bytes": 290645,
+      "sha256": "3972fee067c990fb4b158dadf944c1bfd96e935fcebd974c64b1b7eb3e6d11b9",
+      "hair": {
+        "length": "short",
+        "styles": ["crop", "buzz", "afro"]
+      }
+    },
+    {
+      "id": "04366",
+      "path": "data/data_16/rgb_0004366.png",
+      "bytes": 232738,
+      "sha256": "5fe62f4f2784fa8523bc90c3a91a39d99d159f0f74590a436dfad0de717d4275",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "04606",
+      "path": "data/data_20/rgb_0004606.png",
+      "bytes": 264918,
+      "sha256": "69991d1e2143ab9b1d2ab832cd54b4dbd2e666e5d066b3146d05a4463b8bf67d",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob"]
+      }
+    },
+    {
+      "id": "04752",
+      "path": "data/data_13/rgb_0004752.png",
+      "bytes": 330465,
+      "sha256": "675e0ea9bdcec35d0fef8d5135da0246c0700eafc7ca0c71a28f598081cc3e43",
+      "hair": {
+        "length": "long",
+        "styles": ["long"]
+      }
+    },
+    {
+      "id": "04774",
+      "path": "data/data_7/rgb_0004774.png",
+      "bytes": 264413,
+      "sha256": "428a27240fecf73d57c98caf31c04c51291e48704530f7a8e763696f494ab40c",
+      "hair": {
+        "length": "medium",
+        "styles": ["fringe-bob", "bob"]
+      }
+    },
+    {
+      "id": "04917",
+      "path": "data/data_16/rgb_0004917.png",
+      "bytes": 232916,
+      "sha256": "570f40205967ff61dc51715a50c24770b6f05b5d39ec5c3ebc01cadb0a5dc5fa",
+      "hair": {
+        "length": "medium",
+        "styles": ["bob", "afro"]
+      }
+    }
+  ]
+}

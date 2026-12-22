@@ -68,7 +68,10 @@
   <body>
     <section>
       <h1>Character scan</h1>
-      <p>Everything runs in this tab. Photos stay in memory and are discarded after the scan.</p>
+      <p>
+        Everything runs in this tab. Photos stay in memory and are discarded after the scan; the character carries the
+        skin from the photo.
+      </p>
       <label>Face photo <input id="face" type="file" accept="image/*" /></label><br />
       <label>Body photo <input id="body" type="file" accept="image/*" /></label><br />
       <label>Height (cm) <input id="height" type="number" min="120" max="220" /></label><br />
@@ -77,15 +80,10 @@
       <fieldset>
         <legend>Look</legend>
         <label
-          >Style
-          <select id="style">
-            <option value="soft-toon">Soft toon</option>
-            <option value="cel-outline">Cel with outline</option>
-            <option value="low-poly">Low-poly</option>
-            <option value="clay">Clay</option>
-          </select></label
-        >
-        <label>Stylize <input id="stylize" type="range" min="0" max="1" step="0.1" value="0.5" /></label>
+          >Body
+          <select id="bodyType"></select
+        ></label>
+        <label>Skin <input id="skin" type="color" value="#c08060" /></label>
         <label
           >Outfit
           <select id="outfit">
@@ -95,19 +93,8 @@
         >
         <label
           >Hair
-          <select id="hair">
-            <option value="crop">Crop</option>
-            <option value="side-part">Side part</option>
-            <option value="afro">Afro</option>
-            <option value="bob">Bob</option>
-            <option value="fringe-bob">Fringe bob</option>
-            <option value="long">Long</option>
-            <option value="ponytail">Ponytail</option>
-            <option value="braid">Braid</option>
-            <option value="buzz">Buzz</option>
-            <option value="none">None</option>
-          </select></label
-        >
+          <select id="hair"></select
+        ></label>
       </fieldset>
       <div class="photos">
         <div><img id="facePreview" alt="" /><canvas id="faceDots"></canvas></div>

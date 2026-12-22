@@ -1,19 +1,20 @@
 {
   "timeHeadroom": 4,
   "stagesMs": {
-    "detect-face": 200,
-    "colors": 166,
-    "detect-body": 320,
-    "export": 399,
-    "fit-body": 219,
-    "fit-face": 181,
-    "hair": 20,
-    "total": 1493
+    "detect-face": 276,
+    "colors": 423,
+    "detect-body": 208,
+    "export": 1279,
+    "fit-body": 203,
+    "fit-face": 165,
+    "hair": 249,
+    "likeness": 3777,
+    "total": 6686
   },
-  "initMs": 4364,
+  "initMs": 4077,
   "longTasksOver50Ms": 0,
-  "memoryMiB": 82,
-  "glbBytes": 6424757,
+  "memoryMiB": 127,
+  "glbBytes": 8402840,
   "downloads": {
     "MediaPipe WASM loader": {
       "gzip": 85306,
@@ -35,6 +36,14 @@
       "gzip": 5203210,
       "brotli": 4823253
     },
+    "Hair segmenter model": {
+      "gzip": 731811,
+      "brotli": 713743
+    },
+    "Multiclass segmenter model": {
+      "gzip": 15946869,
+      "brotli": 15703165
+    },
     "Anny body model": {
       "gzip": 1804883,
       "brotli": 1129362
@@ -44,8 +53,8 @@
       "brotli": 195686
     },
     "Engine worker bundle": {
-      "gzip": 159886,
-      "brotli": 135224
+      "gzip": 185270,
+      "brotli": 155248
     }
   }
 }

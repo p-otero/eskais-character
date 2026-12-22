@@ -6,8 +6,7 @@ import type { Delegate } from "./detect.ts"
 import { errorCode, errorMessage, ScanError } from "./errors.ts"
 import type { AssetUrls } from "./loader.ts"
 import type { WorkerRequest, WorkerResponse } from "./protocol.ts"
-import type { ExportInput } from "./export.ts"
-import { resolveLook } from "./look.ts"
+import { restyleInput } from "./look.ts"
 import type { Character, RestyleOptions, ScanEvent, ScanInput, ScanOptions } from "./types.ts"
 
 export interface ScanEngineOptions {
@@ -54,8 +53,8 @@ export interface ScanEngine {
   readonly ready: Promise<Loaded>
   scan(input: ScanInput, options?: ScanOptions): AsyncGenerator<ScanEvent, void, undefined>
   /**
-   * Re-exports a scanned character with another style, stylisation, outfit, hair or colours, without the photo:
-   * everything it needs is in the Character. Rejects with a ScanError.
+   * Re-exports a scanned character with another body, outfit, hair or colours, without the photo: everything it
+   * needs is in the Character. Rejects with a ScanError.
    */
   restyle(character: Character, options: RestyleOptions): Promise<Character>
   /** Test hook: landmarks of one image, without a scan. */
@@ -354,13 +353,7 @@ export function createScanEngine(options: ScanEngineOptions = {}): ScanEngine {
     scan,
     async restyle(character, changes) {
       const { session } = await loadSession()
-      const input: ExportInput = {
-        params: character.params,
-        colors: { ...character.colors, ...changes.colors },
-        hairId: changes.hair ?? character.hair.id,
-        look: resolveLook(changes, character.look),
-        quality: character.quality,
-      }
+      const input = restyleInput(character, changes)
       return (await request(session, "restyled", (id) => ({ type: "restyle", id, input }))).character
     },
     async detect(kind, image) {

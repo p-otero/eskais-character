@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0 (2026-12-22)
+
+- Body choice: `hints.body` and `engine.restyle(character, { body })` with `auto`, `masculine` and `feminine`, and
+  `character.body` for pickers. Face, hair and height stay.
+- Hair from the photo: MediaPipe's hair segmenter (0.8 MB more to download) gives its outline and colour; the catalogue
+  style and its volume and length (`character.hair.proportions`) are fitted to it. `quality.hair` is the overlap.
+- Beards are found by their texture, not by a darker chin.
+- `heightCm` works without a body photo, and brows no longer meet.
+- Likeness: the head takes the photo's own shape, its skin and glasses come from the photo, and hair is grown from it
+  (`hair.id: "photo"`, first in `hair.options`; `hair.closest` is the nearest catalogue style). Colours are corrected
+  for the photo's light. `colors.top` is the colour of what the person wears. New scan stage `likeness` (about 1 s).
+- **The character now contains the person's likeness**: a skin texture from the photo, in its GLB and in
+  `character.likeness`. Treat both as you would the photo. Nothing leaves the browser, as before.
+- Breaking: characters are realistic only. Gone are the drawn styles (`soft-toon`, `cel-outline`, `low-poly`, `clay`),
+  the `style` and `stylize` options, `look.styles`, `stylePresets`, `styleIds`, and `@eskais/character/three` with its
+  `styleCharacter()`: load the GLB as it is. `restyle({ colors })` takes skin, eyes, hair and top; brows and beard are
+  part of the skin.
+- Characters scanned by 0.1 can still be restyled, in plain colours; scan the photo again for the likeness.
+- 16 MB more to download (MediaPipe's multiclass segmenter), and larger GLBs: 7.6 to 9.5 MB with hair (was 6.4 MB).
+
 ## 0.1.0 (2026-11-29)
 
 First release: a local, in-browser engine that turns a face photo (and optionally a full-body photo) into a

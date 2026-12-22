@@ -1,7 +1,7 @@
 {
   "name": "@eskais/character",
-  "version": "0.1.0",
-  "description": "Photos to a stylised, rigged 3D character with a face, entirely in the browser: MediaPipe landmarks, an Anny body fit, toon styles and a GLB with morph targets.",
+  "version": "0.2.0",
+  "description": "Photos to a realistic, rigged 3D character that looks like the person, entirely in the browser: MediaPipe landmarks, an Anny body fit and a GLB with morph targets.",
   "keywords": [
     "3d",
     "anny",
@@ -17,7 +17,6 @@
     "morph-targets",
     "pose",
     "privacy",
-    "toon",
     "web-worker",
     "webgl"
   ],
@@ -59,10 +58,6 @@
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
     },
-    "./three": {
-      "types": "./dist/three.d.ts",
-      "default": "./dist/three.js"
-    },
     "./motion": {
       "types": "./dist/motion.d.ts",
       "default": "./dist/motion.js"
@@ -97,8 +92,9 @@
     "verify": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run check:package && bun run guards && bun run deps:age && bun run test:browser && bun run perf:ci",
     "guard:images": "bun tooling/check-images.ts",
     "fetch:models": "node tooling/fetch-models.mjs",
-    "calibrate": "bun tooling/calibrate/face-landmarks.ts && bun tooling/calibrate/detect-set.ts --seed=2000 --count=32 && bun tooling/calibrate/body.ts --write && bun tooling/calibrate/detect-set.ts --seed=4000 --count=300 && bun tooling/calibrate/train-priors.ts --seed=4000 && bun tooling/calibrate/hair-thresholds.ts",
+    "calibrate": "bun tooling/calibrate/face-landmarks.ts && bun tooling/calibrate/detect-set.ts --seed=2000 --count=32 && bun tooling/calibrate/body.ts --write && bun tooling/calibrate/detect-set.ts --seed=4000 --count=300 && bun tooling/calibrate/train-priors.ts --seed=4000",
     "evaluate": "bun tooling/calibrate/detect-set.ts --seed=1 --count=24 && bun tooling/calibrate/eval-face.ts --seed=1 && bun tooling/calibrate/body.ts --seed=1 && bun tooling/calibrate/colors.ts --seed=4000",
+    "eval:likeness": "bun tooling/eval/likeness.ts",
     "side-by-side": "bun tooling/calibrate/side-by-side.ts --count=4",
     "scan:photo": "bun tooling/local/scan-photo.ts",
     "build": "tsdown",
@@ -131,14 +127,10 @@
     "vitest": "5.1.0"
   },
   "peerDependencies": {
-    "react": ">=18",
-    "three": ">=0.160.0"
+    "react": ">=18"
   },
   "peerDependenciesMeta": {
     "react": {
-      "optional": true
-    },
-    "three": {
       "optional": true
     }
   },

@@ -1,7 +1,7 @@
 // Synthetic people: Anny bodies with known parameters, painted with known colours. Nothing here comes from a photo.
 
 import { phenotypeLabels, phenotypeRange, type AnnyModel, type Phenotype } from "../../src/model/anny.ts"
-import { hairCatalogue } from "../../src/model/hair.ts"
+import { hairCatalogue, type HairProportions } from "../../src/model/hair.ts"
 
 export const generatorVersion = "eskais-synth/1"
 
@@ -15,6 +15,8 @@ export interface Subject {
   /** sRGB 0..255. */
   colors: { skin: Rgb; eyes: Rgb; hair: Rgb; brows: Rgb; beard: Rgb | null }
   hair: string
+  /** Only on fitted people: how the scan stretched the style. */
+  hairProportions?: HairProportions
   light: { azimuth: number; elevation: number }
   background: Rgb
 }

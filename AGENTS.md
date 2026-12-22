@@ -4,7 +4,7 @@ Rules for anyone, human or agent, changing this repository. `bun run verify` run
 
 ## Scope
 
-A local, in-browser engine that turns photos into a stylised, rigged character with a face. It produces data (scan
+A local, in-browser engine that turns photos into a realistic, rigged character that looks like the person. It produces data (scan
 events, morph-target weights, colours, a hair choice, a GLB) and knows nothing about screens; the UI lives in the
 Eskais UI library. Modules: `@eskais/character/scan`, `@eskais/character/motion`, `@eskais/character/react`.
 
@@ -14,8 +14,9 @@ APIs, no Python. Python is allowed only at build time (`tooling/bake`).
 ## Privacy (hard constraints)
 
 1. Photos are processed in memory, in a worker, and discarded: close every `ImageBitmap` as soon as its stage is done.
-2. The output is only the character: parameters, colours, hair choice and GLB. No pixels, crops or photo landmarks
-   are kept in it. While a scan runs, the host page gets normalised landmarks and a low-resolution person mask
+2. The output is only the character: parameters, colours, hair and GLB. The only pixels in it are the
+   skin texture and the glasses, inside the character (`Character.likeness`, its GLB) and never sent anywhere; the photo
+   itself, its background and its landmarks are not kept. While a scan runs, the host page gets normalised landmarks and a low-resolution person mask
    (≤ 256 px, 0–255 confidence) for its transitions; never the photo's pixels, and nothing is kept afterwards.
 3. No logging of image data. `character/no-console` forbids `console.*` in `src/**`.
 4. No network except fetching model and asset files from pinned URLs with a SHA-256 check, in `src/scan/loader.ts`
@@ -114,28 +115,32 @@ in the commit. `bun run perf` is the full measurement behind the spike report (C
 
 ## Commands
 
-| Command                           | What it does                                                           |
-| --------------------------------- | ---------------------------------------------------------------------- |
-| `bun run verify`                  | everything below, as CI runs it                                        |
-| `bun run lint`                    | oxlint, then the type-aware pass                                       |
-| `bun run format` / `format:check` | oxfmt                                                                  |
-| `bun run typecheck`               | `tsc -b`                                                               |
-| `bun run test`                    | Vitest                                                                 |
-| `bun run guards`                  | image guard with re-render, licence check, lockfile check              |
-| `bun run deps:age`                | dependency age check                                                   |
-| `bun run fetch:models`            | download the pinned MediaPipe models into `.cache/models`, SHA-checked |
-| `bun run test:browser`            | browser tests in Chrome                                                |
-| `bun run perf:ci`                 | performance budgets                                                    |
-| `bun run synth`                   | render synthetic people                                                |
-| `bun run glb:validate <paths>`    | Khronos glTF-Validator on GLB files                                    |
-| `bun run bake`                    | re-bake Anny (Python venv from `tooling/bake/requirements.txt`)        |
-| `bun run calibrate`               | re-calibrate the landmark map, body calibration and learned priors     |
-| `bun run evaluate`                | recovery on the held-out synthetic set (seed 1)                        |
-| `bun run side-by-side`            | truth-vs-fit images in `docs/images` (generator output, guarded)       |
-| `bun run perf`                    | full performance and accuracy report                                   |
+| Command                           | What it does                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| `bun run verify`                  | everything below, as CI runs it                                                |
+| `bun run lint`                    | oxlint, then the type-aware pass                                               |
+| `bun run format` / `format:check` | oxfmt                                                                          |
+| `bun run typecheck`               | `tsc -b`                                                                       |
+| `bun run test`                    | Vitest                                                                         |
+| `bun run guards`                  | image guard with re-render, licence check, lockfile check                      |
+| `bun run deps:age`                | dependency age check                                                           |
+| `bun run fetch:models`            | download the pinned MediaPipe models into `.cache/models`, SHA-checked         |
+| `bun run test:browser`            | browser tests in Chrome                                                        |
+| `bun run perf:ci`                 | performance budgets                                                            |
+| `bun run synth`                   | render synthetic people                                                        |
+| `bun run glb:validate <paths>`    | Khronos glTF-Validator on GLB files                                            |
+| `bun run bake`                    | re-bake Anny (Python venv from `tooling/bake/requirements.txt`)                |
+| `bun run calibrate`               | re-calibrate the landmark map, body calibration and learned priors             |
+| `bun run evaluate`                | recovery on the held-out synthetic set (seed 1)                                |
+| `bun run eval:likeness`           | likeness on pinned photorealistic rendered faces (`-- --set heldOut`)          |
+| `bun run side-by-side`            | truth-vs-fitted-parameters images in `docs/images` (generator output, guarded) |
+| `bun run perf`                    | full performance and accuracy report                                           |
 
 Calibration trains on synthetic seeds 1000 (face map), 2000 (body calibration) and 4000 (priors, 300 people); seed 1
 is held out for evaluation. Never evaluate on a training seed.
+
+`eval:likeness` downloads Microsoft's SynthHuman faces (rendered, CDLA-Permissive-2.0) into `.cache`: evaluation only,
+never calibrate on them or commit them or anything rendered from them. Tune on `faces` and `seen`, never on `heldOut`.
 
 ## Package and release
 

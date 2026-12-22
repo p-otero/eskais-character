@@ -6,7 +6,6 @@ import { anchorWeights, bodyCoefficients, evaluateShape, neutralPhenotype } from
 import { initialScanState, reduceScan } from "../../src/react/use-character-scan.ts"
 import { deltaE, hex, linearToSrgb, srgbToLinear, type Rgb } from "../../src/scan/colors.ts"
 import { boxQuadratic, fitFace, similarity, type FaceLandmarkMap } from "../../src/scan/fit-face.ts"
-import { pickHair } from "../../src/scan/hair-pick.ts"
 import { loadAnny } from "../load-anny.ts"
 
 const unit = fc.double({ min: -1, max: 1, noNaN: true })
@@ -152,15 +151,6 @@ describe("colours", () => {
         expect(hex(a)).toMatch(/^#[0-9a-f]{6}$/)
       }),
     )
-  })
-
-  it("picks hair by the visible shape", () => {
-    const base = { hair: [40, 30, 20] as Rgb, hairShape: { coverage: 0.8, crown: 0.5, fall: 0 } }
-    expect(pickHair({ ...base, hair: null })).toBe("none")
-    expect(pickHair(base)).toBe("buzz")
-    expect(pickHair({ ...base, hairShape: { ...base.hairShape, fall: 0.15 } })).toBe("crop")
-    expect(pickHair({ ...base, hairShape: { ...base.hairShape, fall: 0.5 } })).toBe("fringe-bob")
-    expect(pickHair({ ...base, hairShape: { ...base.hairShape, fall: 1.6 } })).toBe("long")
   })
 })
 

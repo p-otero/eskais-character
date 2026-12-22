@@ -19,6 +19,8 @@ export const assetIds = [
   "faceLandmarker",
   "poseLandmarkerLite",
   "poseLandmarkerFull",
+  "hairSegmenter",
+  "partsSegmenter",
   "annyModel",
   "hairModel",
 ] as const
@@ -72,6 +74,19 @@ export const pinnedAssets: Record<AssetId, PinnedAsset> = {
     url: `${models}/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task`,
     sha256: "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
     bytes: 9_398_198,
+    licence: "Apache-2.0",
+  },
+  hairSegmenter: {
+    url: `${models}/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite`,
+    sha256: "2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84",
+    bytes: 781_618,
+    licence: "Apache-2.0",
+  },
+  // Tells a face from what covers it.
+  partsSegmenter: {
+    url: `${models}/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite`,
+    sha256: "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0",
+    bytes: 16_371_837,
     licence: "Apache-2.0",
   },
   annyModel: {

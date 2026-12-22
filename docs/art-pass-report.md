@@ -1,5 +1,8 @@
 # Art pass: a stylised, game-like character
 
+> History: the drawn styles described here, `@eskais/character/three` and their renders were removed when characters
+> became realistic (see the changelog). The outfits, catalogue hair and clips remain.
+
 Date: 2026-11-20. Branch `feat/art-pass`, on top of `spike/scan`. Everything here is synthetic people only. The
 "before" images are the spike's (on `spike/scan`); the "after" images are re-rendered by the repo's generator and
 checked by the image guard.
@@ -46,18 +49,8 @@ Before (spike): [face](https://github.com/p-otero/eskais-character/blob/spike/sc
 [body](https://github.com/p-otero/eskais-character/blob/spike/scan/docs/images/s001-body.png): smooth-shaded
 mannequin, procedural hair.
 
-After, the same synthetic people scanned end to end, in every style (turntable at 0°, 45°, 90°, 180°, and a portrait):
-
-| Style            | Person 1                                                                                     | Person 2                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Soft toon        | ![](images/s000-fit-turntable-soft-toon.png) ![](images/s000-fit-portrait-soft-toon.png)     | ![](images/s001-fit-turntable-soft-toon.png) ![](images/s001-fit-portrait-soft-toon.png)     |
-| Cel with outline | ![](images/s000-fit-turntable-cel-outline.png) ![](images/s000-fit-portrait-cel-outline.png) | ![](images/s001-fit-turntable-cel-outline.png) ![](images/s001-fit-portrait-cel-outline.png) |
-| Low-poly         | ![](images/s000-fit-turntable-low-poly.png) ![](images/s000-fit-portrait-low-poly.png)       | ![](images/s001-fit-turntable-low-poly.png) ![](images/s001-fit-portrait-low-poly.png)       |
-| Clay             | ![](images/s000-fit-turntable-clay.png) ![](images/s000-fit-portrait-clay.png)               | ![](images/s001-fit-turntable-clay.png) ![](images/s001-fit-portrait-clay.png)               |
-
-The truth-vs-fit side by sides (`images/s00N-face.png`, `-body.png`) are regenerated with the new hair and brows.
-These report renders come from the repo's deterministic software renderer, which implements the same presets as the
-three.js materials (the browser test renders all four through three.js on SwiftShader).
+The "after" renders, one per style, are in the
+[0.1.0 tree](https://github.com/p-otero/eskais-character/tree/v0.1.0/docs/images).
 
 ## Measurements (held-out synthetic people, seed 1, 24 scans, same machine as the spike report)
 

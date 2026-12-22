@@ -34,11 +34,13 @@ export interface FaceFitOptions {
 export interface FaceFit {
   /** Face modifier values in [-1, 1], aligned with model.faceModifierLabels. */
   face: Float32Array
-  /** Expression read from the photo (removed from the shape, not kept in the character). */
+  /** Expression read from the photo (not part of the shape). */
   expression: Float32Array
   /** RMS landmark residual after the fit, millimetres. */
   rmsMm: number
   landmarkCount: number
+  /** Maps the model onto the photo: x right and y up in pixels, z towards the camera. */
+  pose: Similarity
 }
 
 type Mat3 = [number, number, number, number, number, number, number, number, number]
@@ -219,13 +221,14 @@ export function fitFace(
     for (let m = 0; m < face.length; m++) face[m] = (u[2 * m] ?? 0) - (u[2 * m + 1] ?? 0)
   }
   let rms = 0
+  let pose: Similarity = { scale: 1, rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1], translation: [0, 0, 0] }
   for (let iteration = 0; iteration < iterations; iteration++) {
     for (let row = 0; row < n * 3; row++) {
       let sum = base[row]!
       for (let t = 0; t < targets; t++) sum += jacobian[row * targets + t]! * u[t]!
       current[row] = sum
     }
-    const pose = similarity(current, observed, weights)
+    pose = similarity(current, observed, weights)
     // Observations back in model space: q = Rᵀ(o − t) / s.
     const q = new Float64Array(n * 3)
     for (let i = 0; i < n; i++) {
@@ -265,5 +268,5 @@ export function fitFace(
     toFace()
     options.onIteration?.(face, iteration, iterations)
   }
-  return { face, expression, rmsMm: rms * 1000, landmarkCount: n }
+  return { face, expression, rmsMm: rms * 1000, landmarkCount: n, pose }
 }

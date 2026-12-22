@@ -21,7 +21,7 @@ const engine = createScanEngine({ delegate: "CPU" })
   log.push(
     `events ${types.length} last ${types.at(-1)} glb ${done?.character.glb.byteLength ?? 0} hair ${done?.character.hair.id}`,
   )
-  const restyled = done && (await engine.restyle(done.character, { style: "cel-outline" }))
-  log.push(`restyle ${restyled?.look.style}`)
+  const restyled = done && (await engine.restyle(done.character, { outfit: "hoodie" }))
+  log.push(`restyle ${restyled?.look.outfit}`)
   out.textContent = "DONE " + log.join(" | ")
 })().catch((e) => (out.textContent = "FAIL " + String(e)))

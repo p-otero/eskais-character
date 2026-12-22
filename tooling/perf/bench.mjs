@@ -25,6 +25,8 @@ export function downloadSizes(harnessDir = join(root, ".cache/harness")) {
     ["Face Landmarker model", join(root, ".cache/models/face_landmarker.task")],
     ["Pose Landmarker full model", join(root, ".cache/models/pose_landmarker_full.task")],
     ["Pose Landmarker lite model (alternative)", join(root, ".cache/models/pose_landmarker_lite.task")],
+    ["Hair segmenter model", join(root, ".cache/models/hair_segmenter.tflite")],
+    ["Multiclass segmenter model", join(root, ".cache/models/selfie_multiclass_256x256.tflite")],
     ["Anny body model", join(root, "assets/anny/anny.bin")],
     ["Hair styles", join(root, "assets/hair/hair.bin")],
   ]
@@ -83,7 +85,7 @@ export async function runBench(profileName, subjects, options = {}) {
         glbBytes: result.glbBytes,
         params: result.params,
         colors: result.colors,
-        hair: result.hair,
+        hair: result.closestHair,
         quality: result.quality,
       })
     }

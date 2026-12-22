@@ -5,7 +5,6 @@ import { buildCharacter } from "../../src/model/character.ts"
 import { buildClip, clipIds } from "../../src/model/clips.ts"
 import { hairCatalogue } from "../../src/model/hair.ts"
 import type { OutfitId } from "../../src/model/outfit.ts"
-import { stylePresets } from "../../src/model/style.ts"
 import { poseCharacter, sampleClip } from "../../tooling/synth/pose.ts"
 import { loadAnny } from "../load-anny.ts"
 import { loadHair } from "../load-hair.ts"
@@ -18,14 +17,14 @@ const arms = vertices.filter((v) => /^(lowerarm|wrist|finger|metacarpal)/.test(b
 const trunk = vertices.filter((v) => /^(root|pelvis|spine|breast|upperleg|neck|head)/.test(boneOf(v)))
 const feet = vertices.filter((v) => /^(foot|toe)/.test(boneOf(v)))
 
-function character(phenotype: Partial<Phenotype>, outfit: OutfitId, stylize: number, hair: string) {
+function character(phenotype: Partial<Phenotype>, outfit: OutfitId, hair: string) {
   return buildCharacter({
     model,
     body: bodyCoefficients(model, { ...neutralPhenotype, ...phenotype }),
     face: new Float32Array(model.faceModifierLabels.length),
     colors: { skin: [180, 140, 120], eyes: [80, 60, 40], hair: [60, 40, 30], brows: [60, 40, 30], beard: null },
     hair: hairCatalogue.find((style) => style.id === hair)!,
-    look: { style: stylePresets["soft-toon"], stylize, outfit },
+    outfit,
     mode: "character",
   })
 }
@@ -83,25 +82,24 @@ function worstOver(subject: ReturnType<typeof character>, frames: number) {
 describe("clips on every body", () => {
   it("keep the arms out of the body and the feet where they stand, at every corner of the body range", () => {
     for (const corner of corners) {
-      const { worst, footMoved } = worstOver(character(corner, "casual", 0.5, "none"), 10)
+      const { worst, footMoved } = worstOver(character(corner, "casual", "none"), 10)
       expect({ corner, clear: worst < 0 }).toEqual({ corner, clear: true })
       expect(footMoved).toBeLessThan(1e-5)
     }
   }, 180_000)
 
-  it("do so for every outfit, hair style and stylisation on the widest body", () => {
+  it("do so for every outfit and hair style on the widest body", () => {
     const widest = { gender: 0, weight: 1, muscle: 0, height: 0, proportions: 1, age: 1 }
     for (const outfit of ["casual", "hoodie", "none"] as const)
-      for (const stylize of [0, 1])
-        expect(worstOver(character(widest, outfit, stylize, "none"), 10).worst).toBeLessThan(0)
+      expect(worstOver(character(widest, outfit, "none"), 10).worst).toBeLessThan(0)
     for (const body of [{}, widest])
       for (const { id } of hairCatalogue)
-        expect({ id, clear: worstOver(character(body, "casual", 1, id), 14).worst < 0.01 }).toEqual({ id, clear: true })
+        expect({ id, clear: worstOver(character(body, "casual", id), 14).worst < 0.01 }).toEqual({ id, clear: true })
   }, 180_000)
 
   it("lower the arms all the way on an average body and less on a wide one", () => {
-    expect(worstOver(character({}, "casual", 0.5, "none"), 1).lowered).toBe(25)
-    const wide = worstOver(character({ gender: 0, weight: 1, muscle: 0, height: 0 }, "casual", 0.5, "none"), 1).lowered
+    expect(worstOver(character({}, "casual", "none"), 1).lowered).toBe(25)
+    const wide = worstOver(character({ gender: 0, weight: 1, muscle: 0, height: 0 }, "casual", "none"), 1).lowered
     expect(wide).toBeLessThan(20)
     expect(wide).toBeGreaterThan(-10)
   })

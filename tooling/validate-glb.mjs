@@ -5,6 +5,9 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { validateBytes } from "gltf-validator"
 
+// Viewers derive tangents from the texture coordinates, so the engine's files leave them out to stay small.
+const derivedTangents = "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE"
+
 /** Validates one GLB. External resources are refused: the engine's GLBs are self-contained. */
 export async function validateGlb(bytes, uri = "model.glb") {
   const report = await validateBytes(new Uint8Array(bytes), {
@@ -16,7 +19,7 @@ export async function validateGlb(bytes, uri = "model.glb") {
   return {
     report,
     errors: messages.filter((message) => message.severity === 0),
-    warnings: messages.filter((message) => message.severity === 1),
+    warnings: messages.filter((message) => message.severity === 1 && message.code !== derivedTangents),
   }
 }
 

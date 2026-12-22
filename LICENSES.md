@@ -10,7 +10,7 @@ works. Details, sources and the dates they were checked are in [`docs/licences.m
 - **MediaPipe Tasks for Web** (`@mediapipe/tasks-vision` 1.2.3: its JavaScript is bundled, minified, in
   `dist/worker.js`; its WASM and loader are downloaded at runtime from a pinned URL) — Copyright Google LLC,
   Apache License 2.0. <https://github.com/google-ai-edge/mediapipe>
-- **MediaPipe Face Landmarker and Pose Landmarker models** (`.task` files, downloaded at runtime from pinned URLs) —
+- **MediaPipe Face Landmarker, Pose Landmarker, Hair Segmenter and Multiclass Segmenter models** (`.task` and `.tflite` files, downloaded at runtime from pinned URLs) —
   Copyright Google LLC, Apache License 2.0 per their model cards.
 
 The Apache License 2.0 text is in `LICENSE-APACHE-2.0.txt`. No upstream NOTICE files are required by these components at the

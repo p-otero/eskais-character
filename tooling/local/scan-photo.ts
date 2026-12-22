@@ -1,7 +1,7 @@
 // Your own photo through the engine on this machine (README "Try it on your own photo"); never enters the repo.
 // Offline: every request outside the local files is aborted. The photo stays in memory and is never written.
-// Usage: bun run scan:photo -- --face me.jpg [--body body.jpg] [--height 175] [--stylize 0.5]
-// Output (GLB and renders per style, fitted parameters) goes to the git-ignored .local/scans/<time>/.
+// Usage: bun run scan:photo -- --face me.jpg [--body body.jpg] [--height 175]
+// Output (the GLB, a front and a side render, fitted parameters) goes to the git-ignored .local/scans/<time>/.
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { extname, join, resolve } from "node:path"
@@ -14,7 +14,7 @@ const arg = (name: string) => {
 }
 const facePath = arg("face")
 if (!facePath) {
-  console.error("Usage: bun run scan:photo -- --face <photo> [--body <photo>] [--height <cm>] [--stylize 0..1]")
+  console.error("Usage: bun run scan:photo -- --face <photo> [--body <photo>] [--height <cm>]")
   process.exit(2)
 }
 const outRoot = join(root, ".local")
@@ -31,7 +31,7 @@ if (!ignored) {
   console.error(".local/ is not ignored by git; refusing to write output there.")
   process.exit(1)
 }
-for (const model of ["face_landmarker.task", "pose_landmarker_full.task"])
+for (const model of ["face_landmarker.task", "pose_landmarker_full.task", "selfie_multiclass_256x256.tflite"])
   if (!existsSync(join(root, ".cache/models", model))) {
     console.error(`Missing .cache/models/${model}: run \`bun run fetch:models\` once first.`)
     process.exit(1)
@@ -52,7 +52,6 @@ const face = readPhoto(facePath)
 const bodyPath = arg("body")
 const body = bodyPath ? readPhoto(bodyPath) : null
 const height = arg("height")
-const stylize = Number(arg("stylize") ?? "0.5")
 
 await buildHarness()
 const { browser, page, requests } = await openPage(join(root, ".cache/harness"))
@@ -61,30 +60,29 @@ try {
     (globalThis as never as { harness: { init(a: string, b: string): Promise<unknown> } }).harness.init("auto", "full"),
   )
   const result = (await page.evaluate(
-    ([faceInput, bodyInput, cm, amount]) =>
+    ([faceInput, bodyInput, cm]) =>
       (globalThis as never as { harness: { scanPhotos(...args: unknown[]): Promise<unknown> } }).harness.scanPhotos(
         faceInput,
         bodyInput,
         cm,
-        amount,
       ),
-    [face, body, height ? Number(height) : null, stylize] as const,
+    [face, body, height ? Number(height) : null] as const,
   )) as {
     error?: { code: string; message: string }
     params?: unknown
     colors?: unknown
     hair?: string
-    styles?: { style: string; glb: string; front: string; side: string }[]
+    glb?: string
+    front?: string
+    side?: string
     timings?: unknown
   }
   if (result.error) throw new Error(`${result.error.code}: ${result.error.message}`)
   const out = join(outRoot, "scans", new Date().toISOString().replace(/[:.]/g, "-"))
   mkdirSync(out, { recursive: true })
-  for (const style of result.styles ?? []) {
-    writeFileSync(join(out, `character-${style.style}.glb`), Buffer.from(style.glb, "base64"))
-    writeFileSync(join(out, `${style.style}-front.png`), Buffer.from(style.front.split(",")[1] ?? "", "base64"))
-    writeFileSync(join(out, `${style.style}-side.png`), Buffer.from(style.side.split(",")[1] ?? "", "base64"))
-  }
+  writeFileSync(join(out, "character.glb"), Buffer.from(result.glb ?? "", "base64"))
+  for (const view of ["front", "side"] as const)
+    writeFileSync(join(out, `${view}.png`), Buffer.from(result[view]?.split(",")[1] ?? "", "base64"))
   writeFileSync(
     join(out, "character.json"),
     JSON.stringify(

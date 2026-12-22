@@ -1,7 +1,7 @@
 // What a site that scans a visitor's photo needs from the packed package, checked in Chrome on a production Vite build
 // with the synthetic photos: no network before a scan, download progress, stable errors, aborts, memory, phones.
 import assert from "node:assert/strict"
-import { devices } from "playwright"
+import { devices, type Page as BrowserPage } from "playwright"
 import { openPage } from "../browser/serve.mjs"
 
 type Page = Awaited<ReturnType<typeof openPage>>["page"]
@@ -86,6 +86,14 @@ function scan(page: Page, input: string, when = "", action = ""): Promise<Outcom
 const both = `{ face: await photo("face"), body: await photo("body") }`
 
 const isEngineRequest = (request: { url: string }) => /worker|\.bin|\.task|\.wasm|jsdelivr|googleapis/.test(request.url)
+
+/** Milliseconds until no worker is left. Chrome may take two seconds to stop one that is busy computing. */
+async function workersGone(page: BrowserPage): Promise<number> {
+  const started = performance.now()
+  while (page.workers().length > 0 && performance.now() - started < 3000) await page.waitForTimeout(50)
+  assert.equal(page.workers().length, 0)
+  return Math.round(performance.now() - started)
+}
 
 const checks: Record<string, (dir: string) => Promise<string>> = {
   async "no network before the scan, download progress, then none"(dir) {
@@ -177,13 +185,11 @@ const checks: Record<string, (dir: string) => Promise<string>> = {
     try {
       const disposed = await scan(page, both, "landmarks", "dispose")
       assert.equal(disposed.thrown, "AbortError", JSON.stringify(disposed))
-      await page.waitForTimeout(300)
-      assert.equal(page.workers().length, 0)
+      const first = await workersGone(page)
       assert.equal((await scan(page, both)).types.at(-1), "done")
       await page.evaluate("engine.dispose()")
-      await page.waitForTimeout(300)
-      assert.equal(page.workers().length, 0)
-      return "no worker left"
+      const second = await workersGone(page)
+      return `no worker left after ${String(first)} and ${String(second)} ms`
     } finally {
       await browser.close()
     }

@@ -1,7 +1,8 @@
 // MediaPipe Tasks for Web, run in the scan worker. Inputs are ImageBitmaps; outputs are landmarks and a person mask,
 // which stay in the worker. Only normalised landmark coordinates are ever posted to the UI.
 
-import { FaceLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision"
+import { FaceLandmarker, ImageSegmenter, PoseLandmarker, type MPMask } from "@mediapipe/tasks-vision"
+import { faceCrop, type FaceParts } from "../likeness/parts.ts"
 import type { AssetId } from "./assets.ts"
 import { CapabilityError } from "./errors.ts"
 
@@ -26,7 +27,7 @@ export interface FaceDetection {
 export interface PersonMask {
   width: number
   height: number
-  /** Person confidence, 0..255. */
+  /** Confidence, 0..255. */
   data: Uint8Array
 }
 
@@ -44,6 +45,10 @@ export interface Detectors {
   delegate: Delegate
   detectFace(image: ImageBitmap): FaceDetection | null
   detectBody(image: ImageBitmap): BodyDetection | null
+  /** Hair confidence over the whole photo. */
+  detectHair(image: ImageBitmap): PersonMask | null
+  /** What covers the face. */
+  detectParts(image: ImageBitmap, landmarks: Float32Array): FaceParts
   close(): void
 }
 
@@ -62,6 +67,8 @@ export function requiredAssets(poseModel: "lite" | "full"): AssetId[] {
       : (["mediapipeLoader", "mediapipeWasm"] as const)),
     "faceLandmarker",
     poseModel === "full" ? "poseLandmarkerFull" : "poseLandmarkerLite",
+    "hairSegmenter",
+    "partsSegmenter",
     "annyModel",
     "hairModel",
   ]
@@ -80,13 +87,22 @@ function fileset(wasm: Wasm, urls: string[]): WasmFileset {
   return { wasmLoaderPath, wasmBinaryPath: wasm.binaryUrl }
 }
 
-async function create(wasm: Wasm, urls: string[], face: Uint8Array, pose: Uint8Array, delegate: Delegate) {
+interface ModelBytes {
+  face: Uint8Array
+  pose: Uint8Array
+  hair: Uint8Array
+  parts: Uint8Array
+}
+
+async function create(wasm: Wasm, urls: string[], { face, pose, hair, parts }: ModelBytes, delegate: Delegate) {
+  const opened: { close(): void }[] = []
   const faceLandmarker = await FaceLandmarker.createFromOptions(fileset(wasm, urls), {
     baseOptions: { modelAssetBuffer: face, delegate },
     runningMode: "IMAGE",
     numFaces: 1,
     outputFaceBlendshapes: true,
   })
+  opened.push(faceLandmarker)
   try {
     const poseLandmarker = await PoseLandmarker.createFromOptions(fileset(wasm, urls), {
       baseOptions: { modelAssetBuffer: pose, delegate },
@@ -94,9 +110,20 @@ async function create(wasm: Wasm, urls: string[], face: Uint8Array, pose: Uint8A
       numPoses: 1,
       outputSegmentationMasks: true,
     })
-    return { faceLandmarker, poseLandmarker }
+    opened.push(poseLandmarker)
+    const segmenter = async (modelAssetBuffer: Uint8Array) =>
+      ImageSegmenter.createFromOptions(fileset(wasm, urls), {
+        baseOptions: { modelAssetBuffer, delegate },
+        runningMode: "IMAGE",
+        outputCategoryMask: false,
+        outputConfidenceMasks: true,
+      })
+    const hairSegmenter = await segmenter(hair)
+    opened.push(hairSegmenter)
+    const partsSegmenter = await segmenter(parts)
+    return { faceLandmarker, poseLandmarker, hairSegmenter, partsSegmenter }
   } catch (error) {
-    faceLandmarker.close()
+    for (const task of opened) task.close()
     throw error
   }
 }
@@ -136,9 +163,11 @@ export function softwareWebgl(): boolean {
 
 export async function createDetectors(options: DetectorOptions): Promise<Detectors> {
   const { urls, download = {} } = options
-  const [faceModel, poseModel] = await Promise.all([
+  const [faceModel, poseModel, hairModel, partsModel] = await Promise.all([
     fetchPinned("faceLandmarker", urls, download),
     fetchPinned(options.poseModel === "full" ? "poseLandmarkerFull" : "poseLandmarkerLite", urls, download),
+    fetchPinned("hairSegmenter", urls, download),
+    fetchPinned("partsSegmenter", urls, download),
   ])
   const order: Delegate[] =
     options.delegate === "auto" ? (softwareWebgl() ? ["CPU"] : ["GPU", "CPU"]) : [options.delegate]
@@ -158,22 +187,30 @@ export async function createDetectors(options: DetectorOptions): Promise<Detecto
         // MediaPipe takes ownership of the buffers it is given, so each attempt gets its own copy. Attempts are
         // sequential on purpose: the CPU delegate is only tried after the GPU one failed.
         // oxlint-disable-next-line no-await-in-loop -- see above
-        const { faceLandmarker, poseLandmarker } = await create(
+        const { faceLandmarker, poseLandmarker, hairSegmenter, partsSegmenter } = await create(
           wasm,
           blobUrls,
-          new Uint8Array(faceModel.slice(0)),
-          new Uint8Array(poseModel.slice(0)),
+          {
+            face: new Uint8Array(faceModel.slice(0)),
+            pose: new Uint8Array(poseModel.slice(0)),
+            hair: new Uint8Array(hairModel.slice(0)),
+            parts: new Uint8Array(partsModel.slice(0)),
+          },
           delegate,
         )
-        // Both tasks have compiled their WASM: the blobs (15 MB) don't have to outlive the start.
+        // Every task has compiled its WASM: the blobs (15 MB) don't have to outlive the start.
         revoke()
         return {
           delegate,
           detectFace: (image) => readFace(faceLandmarker, image),
           detectBody: (image) => readBody(poseLandmarker, image),
+          detectHair: (image) => readHair(hairSegmenter, image),
+          detectParts: (image, landmarks) => readParts(partsSegmenter, image, landmarks),
           close() {
             faceLandmarker.close()
             poseLandmarker.close()
+            hairSegmenter.close()
+            partsSegmenter.close()
           },
         }
       } catch (error) {
@@ -218,6 +255,39 @@ function readFace(landmarker: FaceLandmarker, image: ImageBitmap): FaceDetection
   return { landmarks, blendshapes, width: image.width, height: image.height }
 }
 
+function toMask(source: MPMask): PersonMask {
+  const values = source.getAsFloat32Array()
+  const data = new Uint8Array(values.length)
+  for (let index = 0; index < values.length; index++) data[index] = Math.round((values[index] ?? 0) * 255)
+  return { width: source.width, height: source.height, data }
+}
+
+function readHair(segmenter: ImageSegmenter, image: ImageBitmap): PersonMask | null {
+  const result = segmenter.segment(image)
+  // One mask per class: background, then hair.
+  const source = result.confidenceMasks?.[1]
+  const mask = source ? toMask(source) : null
+  result.close()
+  return mask
+}
+
+function readParts(segmenter: ImageSegmenter, image: ImageBitmap, landmarks: Float32Array): FaceParts {
+  const crop = faceCrop(landmarks, image.width, image.height)
+  const size = 256
+  const canvas = new OffscreenCanvas(size, size)
+  const context = canvas.getContext("2d")
+  if (!context) throw new Error("No 2D canvas in this worker.")
+  context.imageSmoothingQuality = "high"
+  context.drawImage(image, crop.left, crop.top, crop.side, crop.side, 0, 0, size, size)
+  const result = segmenter.segment(canvas)
+  const classes = (result.confidenceMasks ?? []).map((mask) => new Float32Array(mask.getAsFloat32Array()))
+  result.close()
+  // Shrunk so its copy of the photo is released now, not at GC.
+  canvas.width = 1
+  canvas.height = 1
+  return { ...crop, size, classes }
+}
+
 function readBody(landmarker: PoseLandmarker, image: ImageBitmap): BodyDetection | null {
   const result = landmarker.detect(image)
   const points = result.landmarks[0]
@@ -234,14 +304,8 @@ function readBody(landmarker: PoseLandmarker, image: ImageBitmap): BodyDetection
   worldPoints.forEach((point, index) => {
     world.set([point.x, point.y, point.z], index * 3)
   })
-  let mask: PersonMask | null = null
   const source = result.segmentationMasks?.[0]
-  if (source) {
-    const values = source.getAsFloat32Array()
-    const data = new Uint8Array(values.length)
-    for (let index = 0; index < values.length; index++) data[index] = Math.round((values[index] ?? 0) * 255)
-    mask = { width: source.width, height: source.height, data }
-  }
+  const mask = source ? toMask(source) : null
   for (const each of result.segmentationMasks ?? []) each.close()
   return { landmarks, world, mask, width: image.width, height: image.height }
 }

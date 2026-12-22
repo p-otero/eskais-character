@@ -8,6 +8,7 @@ import facePriorData from "../../assets/anny/face-prior.json" with { type: "json
 import faceMap from "../../assets/anny/face-landmarks.json" with { type: "json" }
 import {
   bodyCoefficients,
+  evaluateShape,
   neutralPhenotype,
   parseAnny,
   type AnnyManifest,
@@ -15,23 +16,28 @@ import {
   type Phenotype,
 } from "../model/anny.ts"
 import { morphTargetNames, morphWeights, writeCharacterGlb, type CharacterColors } from "../model/glb.ts"
-import { hairStyle } from "../model/hair.ts"
-import { stylePresets } from "../model/style.ts"
-import { stylizeFace } from "../model/stylize.ts"
+import { hairStyle, neutralHairProportions } from "../model/hair.ts"
+import { encodeImage } from "../likeness/codec.ts"
+import { captureLikeness } from "../likeness/capture.ts"
+import { photoHairId } from "../model/like-character.ts"
+import { withStature } from "./body-type.ts"
 import { exportCharacter } from "./export.ts"
 import { resolveLook } from "./look.ts"
-import { hex, sampleFaceColors, type FaceColors, type Rgb } from "./colors.ts"
+import { faceIndex, hairColor, hex, sampleFaceColors } from "./colors.ts"
 import type { Detectors, PersonMask } from "./detect.ts"
 import { ScanError } from "./errors.ts"
 import { createBodyFeatureModel, fitBody, type BodyCalibration } from "./fit-body.ts"
 import { fitFace, type FaceLandmarkMap } from "./fit-face.ts"
-import { pickHair } from "./hair-pick.ts"
+import { fitHairToPhoto, hairFromSilhouette, viewHead } from "./fit-hair.ts"
+import { readHairOutline } from "./hair-outline.ts"
+import { loadHairAsset } from "./hair-asset.ts"
 import { fetchPinned, type AssetUrls, type FetchOptions } from "./loader.ts"
 import { downsampleMask } from "./mask.ts"
+import { readHairTexture, textureThresholds } from "./texture.ts"
 import { bodyFeatureNames, measureBody } from "./measure-body.ts"
 import { alignedFaceShape, predictLinear, type FacePrior, type LinearPrior } from "./priors.ts"
 import type { ScanRequest } from "./protocol.ts"
-import type { ScanEvent, ScanStage } from "./types.ts"
+import type { CharacterParams, ScanEvent, ScanStage } from "./types.ts"
 
 export interface ScanContext {
   emit(event: ScanEvent, transfer?: Transferable[]): void
@@ -84,12 +90,6 @@ function points2d(landmarks: Float32Array, stride: number): Float32Array {
   return out
 }
 
-/** Toon-friendly defaults when a colour couldn't be read. */
-function characterColors(colors: FaceColors): CharacterColors {
-  const hair: Rgb = colors.hair ?? colors.brows
-  return { skin: colors.skin, eyes: colors.eyes, brows: colors.brows, hair, beard: colors.beard }
-}
-
 export async function runScan(
   detectors: Detectors,
   request: ScanRequest,
@@ -128,9 +128,20 @@ export async function runScan(
   if (faceMask) emitMask(context, "face", faceMask)
 
   await stage("colors")
-  const sampled = sampleFaceColors(readPixels(request.face), face.landmarks)
+  const hairMask = detectors.detectHair(request.face)
+  const covers = detectors.detectParts(request.face, face.landmarks)
+  const pixels = readPixels(request.face)
   request.face.close()
-  const colors = characterColors(sampled)
+  const sampled = sampleFaceColors(pixels, face.landmarks)
+  const texture = hairMask ? readHairTexture(pixels, face.landmarks, hairMask) : null
+  // Hair that can't be read takes the brows' colour.
+  const colors: CharacterColors = {
+    skin: sampled.skin,
+    eyes: sampled.eyes,
+    brows: sampled.brows,
+    hair: (hairMask && hairColor(pixels, hairMask)) ?? sampled.brows,
+    beard: texture?.beard ? sampled.lowerFace : null,
+  }
 
   let measured: ReturnType<typeof measureBody> = null
   if (request.body) {
@@ -157,16 +168,16 @@ export async function runScan(
     face: new Float32Array(model.faceModifierLabels.length),
     colors,
     hair: hairStyle("none"),
-    look: { style: stylePresets[look.style], stylize: look.stylize, outfit: look.outfit },
+    outfit: look.outfit,
     mode: "base",
   })
   context.emit({ type: "model", glb: base.glb, targetNames }, [base.glb.buffer])
 
   let phenotype: Phenotype = neutralPhenotype
-  // Progress weights carry the look's face offsets, so the live morph already shows the stylised face.
-  const emptyFace = stylizeFace(model, new Float32Array(model.faceModifierLabels.length), look.stylize)
+  const emptyFace = new Float32Array(model.faceModifierLabels.length)
   const stature = request.hints.heightCm ? request.hints.heightCm / 100 : undefined
   let bodyQuality: number | null = null
+  let bodyStature = stature ?? null
   if (measured) {
     await stage("fit-body")
     const bodyPrior = bodyPriorData as LinearPrior
@@ -193,8 +204,10 @@ export async function runScan(
       createBodyFeatureModel(model),
     )
     phenotype = fit.phenotype
+    bodyStature = fit.stature
     bodyQuality = Math.max(0, Math.min(1, measured.confidence * Math.exp(-Math.max(fit.residual - 1, 0) / 2)))
   }
+  if (!measured && stature !== undefined) phenotype = withStature(model, neutralPhenotype, stature)
   const body = bodyCoefficients(model, phenotype)
 
   await stage("fit-face")
@@ -209,31 +222,70 @@ export async function runScan(
     free: model.faceModifierLabels.map((_, index) => (facePrior.r2?.[index] ?? 0) >= 0.15),
     lambda: 2e-5,
     onIteration: (current, iteration, iterations) => {
-      const weights = morphWeights(model, body, stylizeFace(model, current, look.stylize))
+      const weights = morphWeights(model, body, current)
       context.emit({ type: "progress", value: 0.6 + (0.35 * (iteration + 1)) / iterations, weights }, [weights.buffer])
     },
   })
   if (faceFit.rmsMm > 4) warnings.push("The face fit is loose; a frontal, evenly lit face photo works best.")
 
   await stage("hair")
-  const style = hairStyle(pickHair(sampled))
+  const view = viewHead(model, evaluateShape(model, { body, face: faceFit.face }), faceFit.pose, face)
+  const chinY = face.landmarks[faceIndex.chin * 3 + 1] ?? 1
+  const segmented = hairMask ? readHairOutline(hairMask, face.landmarks, face) : null
+  const missed = faceMask && (segmented?.length ?? "none") === "none" ? hairFromSilhouette(view, faceMask, chinY) : null
+  if (missed) colors.hair = hairColor(pixels, missed) ?? sampled.brows
+  const seen = missed ?? hairMask
+  const { coherence } = missed ? readHairTexture(pixels, face.landmarks, missed) : (texture ?? { coherence: null })
+  const hair = seen
+    ? fitHairToPhoto(await loadHairAsset(urls), view, seen, {
+        ...readHairOutline(seen, face.landmarks, face),
+        curly: coherence !== null && coherence < textureThresholds.curly,
+      })
+    : null
+
+  await stage("likeness")
+  const likeness = await captureLikeness({
+    model,
+    map: faceMap as FaceLandmarkMap,
+    body,
+    face: faceFit.face,
+    expression: faceFit.expression,
+    pose: faceFit.pose,
+    detection: face,
+    image: pixels,
+    hair: seen,
+    curly: coherence !== null && coherence < textureThresholds.curly,
+    colors,
+    parts: covers,
+    encode: encodeImage,
+  })
 
   await stage("export")
-  const character = exportCharacter(model, {
-    params: {
-      phenotype,
-      face: Object.fromEntries(model.faceModifierLabels.map((label, index) => [label, faceFit.face[index] ?? 0])),
-    },
+  const fitted: CharacterParams = {
+    phenotype,
+    face: Object.fromEntries(model.faceModifierLabels.map((label, index) => [label, faceFit.face[index] ?? 0])),
+  }
+  const character = await exportCharacter(model, {
+    body: { type: request.hints.body ?? "auto", fitted, measured: measured !== null, stature: bodyStature },
     colors: {
-      skin: hex(colors.skin),
+      skin: hex(likeness.colors.skin),
       eyes: hex(colors.eyes),
-      hair: hex(colors.hair),
-      brows: hex(colors.brows),
-      beard: colors.beard ? hex(colors.beard) : null,
+      hair: hex(likeness.colors.hair),
+      brows: hex(likeness.colors.brows),
+      beard: likeness.colors.beard && hex(likeness.colors.beard),
+      top: likeness.colors.top && hex(likeness.colors.top),
     },
-    hairId: style.id,
+    hairId: likeness.likeness.hair ? photoHairId : (hair?.id ?? "none"),
+    closestHair: hair?.id ?? "none",
+    likeness: likeness.likeness,
+    hairProportions: hair?.proportions ?? neutralHairProportions,
     look,
-    quality: { face: Math.max(0, Math.min(1, 1 - faceFit.rmsMm / 8)), body: bodyQuality, warnings },
+    quality: {
+      face: Math.max(0, Math.min(1, 1 - faceFit.rmsMm / 8)),
+      body: bodyQuality,
+      hair: hair?.overlap ?? null,
+      warnings,
+    },
   })
   await stage(null)
   context.emit({ type: "progress", value: 1, weights: character.weights.slice() })
