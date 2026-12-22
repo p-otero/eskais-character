@@ -1,6 +1,6 @@
 {
   "name": "@eskais/character",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Photos to a realistic, rigged 3D character that looks like the person, entirely in the browser: MediaPipe landmarks, an Anny body fit and a GLB with morph targets.",
   "keywords": [
     "3d",

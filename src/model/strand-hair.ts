@@ -36,7 +36,27 @@ function strandLine({ points }: HairStrands, strand: number, count: number, { at
   return Array.from({ length: count }, (_, k) => {
     const along = (k / (count - 1)) * (guidePoints - 1)
     const i = Math.min(Math.floor(along), guidePoints - 2)
-    return add(guide[i]!, add(guide[i + 1]!, guide[i]!, -1), along - i)
+    const t = along - i
+    // Catmull-Rom: straight segments would show as corners along the outline.
+    const [a, b, c, e] = [
+      guide[Math.max(i - 1, 0)]!,
+      guide[i]!,
+      guide[i + 1]!,
+      guide[Math.min(i + 2, guidePoints - 1)]!,
+    ]
+    return [0, 1, 2].map(
+      (axis) =>
+        b[axis]! +
+        (t / 2) *
+          (c[axis]! -
+            a[axis]! +
+            t *
+              (2 * a[axis]! -
+                5 * b[axis]! +
+                4 * c[axis]! -
+                e[axis]! +
+                t * (3 * (b[axis]! - c[axis]!) + e[axis]! - a[axis]!))),
+    ) as V3
   })
 }
 
@@ -61,8 +81,8 @@ function curl(line: V3[], centre: V3, size: number, wave: number, phase: number)
 export function hairCards(hair: HairStrands, place: StrandPlace): StrandHair {
   const random = randomizer(5)
   const strands = hair.layers.length
-  const rows = hair.curly ? 14 : hair.long ? 10 : 7
-  const every = hair.curly || hair.long ? 0.62 : 0.8
+  const rows = hair.curly ? 14 : hair.long ? 15 : 9
+  const every = hair.curly || hair.long ? 0.62 : 1
   const positions: number[] = []
   const normals: number[] = []
   const shades: number[] = []
@@ -73,6 +93,10 @@ export function hairCards(hair: HairStrands, place: StrandPlace): StrandHair {
     let line = strandLine(hair, strand, rows, place)
     if (hair.curly) line = curl(line, place.centre, 0.004 * place.scale, 0.02 + 0.01 * random(), random() * 6)
     const width = (hair.long ? 0.0105 : 0.0075) * place.scale * (0.75 + 0.5 * random())
+    // Stubble and fringes in cards as wide as a mane's would look cut with scissors.
+    let length = 0
+    for (let k = 1; k < rows; k++) length += Math.hypot(...add(line[k]!, line[k - 1]!, -1))
+    const slim = Math.min(0.45 + length / (0.05 * place.scale), 1)
     const twist = (random() - 0.5) * 0.9
     const own = 0.86 + 0.28 * random()
     const column = Math.floor(random() * hairColumns)
@@ -85,7 +109,7 @@ export function hairCards(hair: HairStrands, place: StrandPlace): StrandHair {
       const flat = unit(cross(along, n))
       const across = unit(add(flat, n, twist))
       const normal = unit(add(add(n, along, -dot(n, along)), flat, 1.2 * (own - 1)))
-      const wide = width * (0.6 + 0.4 * Math.min(t * 4, 1)) * (1 - 0.35 * t)
+      const wide = width * slim * (0.6 + 0.4 * Math.min(t * 4, 1)) * (1 - 0.35 * t)
       const buried = 0.5 + 0.5 * layer * Math.min(t * 3 + 0.35, 1)
       for (const side of [0, 1]) {
         positions.push(...add(p, across, (side - 0.5) * wide))

@@ -1,5 +1,8 @@
 // What covers the face (glasses, hands, clothes), from the multiclass segmenter's masks on a crop around it.
 
+/** Close for what covers the face, wide for all of the head's hair. */
+export const cropReach = { face: 1.35, head: 2.4 } as const
+
 export const partClass = { background: 0, hair: 1, body: 2, face: 3, clothes: 4, other: 5 } as const
 
 export interface FaceParts {
@@ -28,12 +31,12 @@ export function partAt(parts: FaceParts, kind: number, x: number, y: number): nu
   )
 }
 
-/** The square around a face that the segmenter reads, in pixels. */
-export function faceCrop(landmarks: ArrayLike<number>, width: number, height: number) {
+/** The square around a face that the segmenter reads, in pixels; `reach` is its side in face sizes. */
+export function faceCrop(landmarks: ArrayLike<number>, width: number, height: number, reach: number) {
   const at = (index: number) => [(landmarks[index * 3] ?? 0) * width, (landmarks[index * 3 + 1] ?? 0) * height] as const
   const [top, chin, left, right] = [at(10), at(152), at(234), at(454)]
   const side =
-    Math.max(Math.hypot(top[0] - chin[0], top[1] - chin[1]), Math.hypot(left[0] - right[0], left[1] - right[1])) * 1.35
+    Math.max(Math.hypot(top[0] - chin[0], top[1] - chin[1]), Math.hypot(left[0] - right[0], left[1] - right[1])) * reach
   return {
     left: (left[0] + right[0] + top[0] + chin[0]) / 4 - side / 2,
     top: (top[1] + chin[1]) / 2 - side / 2,

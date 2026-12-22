@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.1 (2026-12-22)
+
+- Hair is read by both segmenters, so fair, white and shaded hair and fringes are no longer lost, and bald heads stay
+  bald.
+- Curls fill their volume, straight hair that covers the ears falls from its parting, and the side of the head turned
+  away from the camera takes the other side's hairline.
+- White and blond hair keep their lightness; dark hair shines less (`KHR_materials_specular`).
+- Beards that reach past the chin hang from it, in a mesh of their own (`beard`, `character.likeness.beard`). Shorter
+  ones stay in the skin's texture.
+- Cast shadows and patches of coloured light no longer stay on the skin; moles, freckles, wrinkles and brows do. Dark
+  photos lit from the side no longer leave hard-edged patches.
+- Open mouths: each lip follows its own landmarks (the lower lip's were calibrated onto the upper one, which painted the
+  photo's teeth on it), the jaw opens as far as the photo's, and there are teeth and a dark inside behind the lips.
+- Eyes keep the photo's iris colour under its light, sit in their lids' shade and have lashes that blink with them.
+- Turned heads are centred and take their hidden half from the one the photo shows; skin tones follow how bright the
+  face was photographed, not only the eyes' whites.
+- Glasses end where their lenses do, with arms that rest on the temples; locks beside the eyes no longer pass for them.
+- Larger GLBs, 7 to 11 MB, for denser hair, lashes and teeth. They are made on the device, so nothing more is
+  downloaded.
+
 ## 0.2.0 (2026-12-22)
 
 - Body choice: `hints.body` and `engine.restyle(character, { body })` with `auto`, `masculine` and `feminine`, and

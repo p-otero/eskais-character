@@ -16,21 +16,23 @@ import {
   type Phenotype,
 } from "../model/anny.ts"
 import { morphTargetNames, morphWeights, writeCharacterGlb, type CharacterColors } from "../model/glb.ts"
-import { hairStyle, neutralHairProportions } from "../model/hair.ts"
+import { hairStyle } from "../model/hair.ts"
 import { encodeImage } from "../likeness/codec.ts"
 import { captureLikeness } from "../likeness/capture.ts"
+import { cropReach } from "../likeness/parts.ts"
 import { photoHairId } from "../model/like-character.ts"
 import { withStature } from "./body-type.ts"
 import { exportCharacter } from "./export.ts"
 import { resolveLook } from "./look.ts"
-import { faceIndex, hairColor, hex, sampleFaceColors } from "./colors.ts"
+import { hairColor, hex, sampleFaceColors } from "./colors.ts"
 import type { Detectors, PersonMask } from "./detect.ts"
 import { ScanError } from "./errors.ts"
 import { createBodyFeatureModel, fitBody, type BodyCalibration } from "./fit-body.ts"
 import { fitFace, type FaceLandmarkMap } from "./fit-face.ts"
-import { fitHairToPhoto, hairFromSilhouette, viewHead } from "./fit-hair.ts"
-import { readHairOutline } from "./hair-outline.ts"
+import { fitHairToPhoto, viewHead } from "./fit-hair.ts"
+import { outlineThresholds, readHairOutline } from "./hair-outline.ts"
 import { loadHairAsset } from "./hair-asset.ts"
+import { readHairMasks } from "./hair-mask.ts"
 import { fetchPinned, type AssetUrls, type FetchOptions } from "./loader.ts"
 import { downsampleMask } from "./mask.ts"
 import { readHairTexture, textureThresholds } from "./texture.ts"
@@ -128,19 +130,24 @@ export async function runScan(
   if (faceMask) emitMask(context, "face", faceMask)
 
   await stage("colors")
-  const hairMask = detectors.detectHair(request.face)
-  const covers = detectors.detectParts(request.face, face.landmarks)
+  const { hair: hairMask, beard: beardMask } = readHairMasks(
+    detectors.detectHair(request.face),
+    detectors.detectParts(request.face, face.landmarks, cropReach.head),
+    face.landmarks,
+    face,
+  )
+  const covers = detectors.detectParts(request.face, face.landmarks, cropReach.face)
   const pixels = readPixels(request.face)
   request.face.close()
   const sampled = sampleFaceColors(pixels, face.landmarks)
-  const texture = hairMask ? readHairTexture(pixels, face.landmarks, hairMask) : null
+  const { coherence, beard } = readHairTexture(pixels, face.landmarks, hairMask, beardMask)
   // Hair that can't be read takes the brows' colour.
   const colors: CharacterColors = {
     skin: sampled.skin,
     eyes: sampled.eyes,
     brows: sampled.brows,
-    hair: (hairMask && hairColor(pixels, hairMask)) ?? sampled.brows,
-    beard: texture?.beard ? sampled.lowerFace : null,
+    hair: hairColor(pixels, hairMask) ?? sampled.brows,
+    beard: beard ? sampled.lowerFace : null,
   }
 
   let measured: ReturnType<typeof measureBody> = null
@@ -230,18 +237,9 @@ export async function runScan(
 
   await stage("hair")
   const view = viewHead(model, evaluateShape(model, { body, face: faceFit.face }), faceFit.pose, face)
-  const chinY = face.landmarks[faceIndex.chin * 3 + 1] ?? 1
-  const segmented = hairMask ? readHairOutline(hairMask, face.landmarks, face) : null
-  const missed = faceMask && (segmented?.length ?? "none") === "none" ? hairFromSilhouette(view, faceMask, chinY) : null
-  if (missed) colors.hair = hairColor(pixels, missed) ?? sampled.brows
-  const seen = missed ?? hairMask
-  const { coherence } = missed ? readHairTexture(pixels, face.landmarks, missed) : (texture ?? { coherence: null })
-  const hair = seen
-    ? fitHairToPhoto(await loadHairAsset(urls), view, seen, {
-        ...readHairOutline(seen, face.landmarks, face),
-        curly: coherence !== null && coherence < textureThresholds.curly,
-      })
-    : null
+  const outline = readHairOutline(hairMask, face.landmarks, face)
+  const curly = coherence !== null && coherence < textureThresholds.curly
+  const hair = fitHairToPhoto(await loadHairAsset(urls), view, hairMask, { ...outline, curly })
 
   await stage("likeness")
   const likeness = await captureLikeness({
@@ -253,8 +251,9 @@ export async function runScan(
     pose: faceFit.pose,
     detection: face,
     image: pixels,
-    hair: seen,
-    curly: coherence !== null && coherence < textureThresholds.curly,
+    hair: outline.length === "none" && outline.area < outlineThresholds.buzz ? null : hairMask,
+    beard: beardMask,
+    curly,
     colors,
     parts: covers,
     encode: encodeImage,
@@ -269,21 +268,21 @@ export async function runScan(
     body: { type: request.hints.body ?? "auto", fitted, measured: measured !== null, stature: bodyStature },
     colors: {
       skin: hex(likeness.colors.skin),
-      eyes: hex(colors.eyes),
+      eyes: hex(likeness.colors.eyes),
       hair: hex(likeness.colors.hair),
       brows: hex(likeness.colors.brows),
       beard: likeness.colors.beard && hex(likeness.colors.beard),
       top: likeness.colors.top && hex(likeness.colors.top),
     },
-    hairId: likeness.likeness.hair ? photoHairId : (hair?.id ?? "none"),
-    closestHair: hair?.id ?? "none",
+    hairId: likeness.likeness.hair ? photoHairId : hair.id,
+    closestHair: hair.id,
     likeness: likeness.likeness,
-    hairProportions: hair?.proportions ?? neutralHairProportions,
+    hairProportions: hair.proportions,
     look,
     quality: {
       face: Math.max(0, Math.min(1, 1 - faceFit.rmsMm / 8)),
       body: bodyQuality,
-      hair: hair?.overlap ?? null,
+      hair: hair.overlap,
       warnings,
     },
   })

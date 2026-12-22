@@ -4,6 +4,7 @@ import { linearToSrgb, srgbToLinear, type RgbaImage } from "../scan/colors.ts"
 import type { PersonMask } from "../scan/detect.ts"
 import type { Similarity } from "../scan/fit-face.ts"
 import { rasterTriangle, textureSize, uvSpan, widestEdge } from "./head-map.ts"
+import { liftShadows } from "./shadows.ts"
 import { fill, fitLight, harmonics } from "./texture-fill.ts"
 import { blur, clamp, luminance, smoothstep, type V3 } from "./vec.ts"
 
@@ -17,6 +18,8 @@ export interface ProjectionInput {
   triangles: ArrayLike<number>
   /** 1 where the hair grows from, per vertex. */
   scalp: Float32Array
+  /** 1 on lips, brows, eyes and beard, per vertex. */
+  features: Float32Array
   image: RgbaImage
   hair: PersonMask | null
   /** 1 where something that is not the face's skin hides it, by photo pixel. */
@@ -33,6 +36,8 @@ export interface Projection {
   normal: Float32Array
   /** 1 where the scalp is under hair. */
   hairline: Float32Array
+  /** 1 where lips, brows, eyes or a beard are meant to differ from the skin. */
+  features: Float32Array
 }
 
 const size = textureSize
@@ -67,6 +72,9 @@ export function projectSkin(input: ProjectionInput): Projection {
   const weight = new Float32Array(pixels)
   const normal = new Float32Array(pixels * 3)
   const hairline = new Float32Array(pixels)
+  const features = new Float32Array(pixels)
+  const covered = new Float32Array(pixels).fill(1)
+  const facingPhoto = new Float32Array(pixels)
   // The mouth's and sockets' insides lie under the skin and must not paint over it.
   const outermost = new Float32Array(pixels)
   const linear = Float32Array.from({ length: 256 }, (_, value) => srgbToLinear(value))
@@ -81,7 +89,9 @@ export function projectSkin(input: ProjectionInput): Projection {
       if (radius <= outermost[pixel]!) return
       outermost[pixel] = radius
       weight[pixel] = 0
+      facingPhoto[pixel] = 0
       hairline[pixel] = input.scalp[i]! * a + input.scalp[j]! * b + input.scalp[k]! * c
+      features[pixel] = input.features[i]! * a + input.features[j]! * b + input.features[k]! * c
       const n: V3 = [mix(facing, 0), mix(facing, 1), mix(facing, 2)]
       const length = Math.hypot(...n) || 1
       const front = n[2] / length
@@ -105,14 +115,25 @@ export function projectSkin(input: ProjectionInput): Projection {
       // Hair on the lower face is a beard, and belongs to the skin.
       const beard = Math.hypot((pixel % size) / size - 0.5, pixel / pixels - 0.5) < 0.17 && pixel / pixels > 0.5
       // Where the photo shows the hairline, that is where the scalp's colour ends.
-      if (hair && front > 0.3) hairline[pixel]! *= smoothstep(0.2, 0.6, hairy)
+      if (hair) {
+        covered[pixel] = smoothstep(0.2, 0.6, hairy)
+        facingPhoto[pixel] = smoothstep(0.15, 0.7, front)
+      }
       weight[pixel] =
         (1 - smoothstep(0.1, 0.35, input.covered(x, y))) *
         smoothstep(0.3, 0.65, front) *
         (beard ? 1 : 1 - smoothstep(0.15, 0.5, hairy))
     })
   }
-  return { color, weight, normal, hairline }
+  for (let i = 0; i < pixels; i++) {
+    if (hairline[i] === 0) continue
+    const own = facingPhoto[i]!
+    const mirrored = i - (i % size) + size - 1 - (i % size)
+    // The side turned away from the camera takes the hairline of the other; what neither shows is under hair.
+    const other = facingPhoto[mirrored]! > own ? facingPhoto[mirrored]! * (1 - own) : 0
+    hairline[i]! *= covered[i]! * own + covered[mirrored]! * other + (1 - own - other)
+  }
+  return { color, weight, normal, hairline, features }
 }
 
 /** Divides the photo's light out of the projected colour, in place, and returns the skin's own: its median. */
@@ -125,11 +146,22 @@ export function unlight({ color, weight, normal }: Projection): V3 {
     (_, i) => 0.2126 * color[i * 3]! + 0.7152 * color[i * 3 + 1]! + 0.0722 * color[i * 3 + 2]!,
   )
   const light = fitLight(normal, brightness, weight)
-  const front = harmonics(0, 0, 1).reduce((sum, y, k) => sum + y * light[k]!, 0)
+  // Lit from the side, a dark photo's fit can be black straight ahead; dividing by that would leave hard edges.
+  let shown = 0
+  let total = 0
+  for (let i = 0; i < pixels; i++) {
+    shown += brightness[i]! * weight[i]!
+    total += weight[i]!
+  }
+  const front = Math.max(
+    harmonics(0, 0, 1).reduce((sum, y, k) => sum + y * light[k]!, 0),
+    (0.6 * shown) / Math.max(total, 1),
+    1e-4,
+  )
   for (let i = 0; i < pixels; i++) {
     if (weight[i]! <= 0) continue
     const y = harmonics(normal[i * 3]!, normal[i * 3 + 1]!, normal[i * 3 + 2]!)
-    const shade = y.reduce((sum, yk, j) => sum + yk * light[j]!, 0) / Math.max(front, 1e-4)
+    const shade = y.reduce((sum, yk, j) => sum + yk * light[j]!, 0) / front
     for (let k = 0; k < 3; k++) color[i * 3 + k]! /= clamp(shade, 0.35, 2.2) ** 0.9
   }
   return [0, 1, 2].map((k) => {
@@ -246,11 +278,23 @@ export interface BakedSkin {
 /** `tone` is what `unlight` returned, `gain` the photo's light correction. */
 export function bakeSkin(projection: Projection, tone: V3, gain: V3): BakedSkin {
   dropStrangers(projection, tone)
+  liftShadows(projection, tone, size)
   const { color, known } = complete(projection, tone)
   const lit = tone.map((value, k) => value * gain[k]!) as V3
   holdHighlights(color, gain, lit)
   const filled = fill(color, known, size)
   balance(filled, lit)
+  // Blood and melanin only ever take green and blue away; the rest is the lamp's.
+  const usual = luminance(lit)
+  for (let i = 0; i < pixels; i++) {
+    const at = i * 3
+    // Coloured light leaves tints that skin doesn't have; spots and wrinkles differ in brightness, not in hue.
+    const bright = 0.2126 * filled[at]! + 0.7152 * filled[at + 1]! + 0.0722 * filled[at + 2]!
+    const plain = 0.55 * (1 - projection.features[i]!)
+    for (let k = 0; k < 3; k++) filled[at + k] = filled[at + k]! * (1 - plain) + ((lit[k]! * bright) / usual) * plain
+    filled[at + 1] = Math.min(filled[at + 1]!, filled[at]! * 0.97)
+    filled[at + 2] = Math.min(filled[at + 2]!, Math.max(filled[at + 1]! * 1.02, filled[at]! * 0.3))
+  }
   const out = new Uint8ClampedArray(pixels * 4)
   for (let i = 0; i < pixels; i++) {
     for (let k = 0; k < 3; k++) out[i * 4 + k] = linearToSrgb(filled[i * 3 + k]!)

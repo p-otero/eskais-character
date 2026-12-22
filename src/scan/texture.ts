@@ -10,7 +10,7 @@ const faceWidth = 180
 const maxSide = 720
 
 /** Chosen by eye on 95 frontal SynthHuman faces, 28 of which are in tooling/eval too. */
-export const textureThresholds = { curly: 0.32, beardRatio: 3.4, beardDetail: 0.06, beardMask: 0.5 }
+export const textureThresholds = { curly: 0.32, beardRatio: 3.4, beardDetail: 0.06, beardShare: 0.5 }
 
 export interface HairTexture {
   /** 0 when neighbouring strands go every way, 1 when they run together; null when too little hair shows. */
@@ -106,7 +106,12 @@ function strandCoherence(light: Plane, hair: Plane): number | null {
   return values.length < faceWidth * faceWidth * 0.05 ? null : median(values)
 }
 
-export function readHairTexture(image: RgbaImage, landmarks: ArrayLike<number>, mask: PersonMask): HairTexture {
+export function readHairTexture(
+  image: RgbaImage,
+  landmarks: ArrayLike<number>,
+  hairMask: PersonMask,
+  beardMask: PersonMask,
+): HairTexture {
   const point = (index: number, scale: number) =>
     [(landmarks[index * 3] ?? 0) * image.width * scale, (landmarks[index * 3 + 1] ?? 0) * image.height * scale] as const
   const left = point(faceIndex.faceLeft, 1)
@@ -117,13 +122,17 @@ export function readHairTexture(image: RgbaImage, landmarks: ArrayLike<number>, 
   )
   const light = logLuminance(image, scale)
   const { width, height } = light
-  const hair: Plane = { width, height, data: new Float32Array(width * height) }
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const mx = Math.floor((x * mask.width) / width)
-      const my = Math.floor((y * mask.height) / height)
-      hair.data[y * width + x] = (mask.data[my * mask.width + mx] ?? 0) / 255
-    }
+  const covered = (mask: PersonMask): Plane => {
+    const data = new Float32Array(width * height)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const mx = Math.floor((x * mask.width) / width)
+        const my = Math.floor((y * mask.height) / height)
+        data[y * width + x] = (mask.data[my * mask.width + mx] ?? 0) / 255
+      }
+    return { width, height, data }
+  }
+  const beard = covered(beardMask)
 
   const smooth = blur(light, Math.round(faceWidth * 0.02))
   const detail: Plane = {
@@ -150,10 +159,10 @@ export function readHairTexture(image: RgbaImage, landmarks: ArrayLike<number>, 
   const chin = [between(faceIndex.chin, 0.5), between(faceIndex.jaw[0], 0.6), between(faceIndex.jaw[1], 0.6)]
   const chinDetail = median(chin.map((place) => around(detail, place)))
   const cheekDetail = median(faceIndex.cheeks.map((index) => around(detail, point(index, scale))))
-  const { beardRatio, beardDetail, beardMask } = textureThresholds
-  const masked = Math.max(...chin.map((place) => around(hair, place))) > beardMask
+  const { beardRatio, beardDetail, beardShare } = textureThresholds
+  const masked = Math.max(...chin.map((place) => around(beard, place))) > beardShare
   return {
-    coherence: strandCoherence(light, hair),
+    coherence: strandCoherence(light, covered(hairMask)),
     beard: masked || (chinDetail > beardDetail && chinDetail > cheekDetail * beardRatio),
   }
 }

@@ -40,6 +40,8 @@ export interface Likeness {
   /** How much of the scalp's colour shows, 0..255. */
   hairline: Uint8Array
   hair: HairStrands | null
+  /** A beard long enough to hang; absent in characters scanned by 0.2.0. */
+  beard?: HairStrands | null
   glasses: (GlassesShape & { image: EncodedImage }) | null
   skin: PhotoSkin
 }

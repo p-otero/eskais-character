@@ -145,12 +145,16 @@ export function photoLight(
     sum += weight * Math.log(Math.max(levelOf(eye), 0.05))
     total += weight
   }
-  const level = Math.exp(sum / total)
   const seen = luminance(tone)
+  // Neither eyes nor surroundings are sure, and a character is compared with its photo: how bright the skin looks
+  // there counts too.
+  const level = Math.exp(
+    (0.5 * sum) / total + 0.35 * Math.log(Math.min(Math.max(seen, 0.09), 0.5)) + 0.15 * Math.log(usual),
+  )
   const curve = skinAt(level)
   // People are ruddier or paler than the curve, by a little; a lot is the lamp's tint.
   const off = Math.hypot(...curve.map((c, k) => Math.log(tone[k]! / seen / (c / luminance(curve)))))
-  const kept = 0.1 + 0.3 * Math.exp(-((off / 0.35) ** 2))
+  const kept = 0.18 + 0.3 * Math.exp(-((off / 0.35) ** 2))
   const target = curve.map((c, k) => c * (tone[k]! / seen / (c / luminance(curve))) ** kept)
   const scale = level / luminance(target)
   return { gain: target.map((c, k) => (c * scale) / Math.max(tone[k]!, 1e-4)) as Triple, level, whites }

@@ -16,19 +16,24 @@ export const Region = {
 } as const
 export type RegionId = (typeof Region)[keyof typeof Region]
 
-function targetMagnitudes(model: AnnyModel, name: string): Float32Array {
+/** How a facial action moves each vertex; zeros when the model lacks it. */
+export function targetVectors(model: AnnyModel, name: string): Float32Array {
   const index = model.facialActionLabels.indexOf(name)
   const subset = model.headSubset
-  const out = new Float32Array(model.vertexCount)
+  const out = new Float32Array(model.vertexCount * 3)
   if (index < 0) return out
   const base = index * subset.length * 3
-  for (let local = 0; local < subset.length; local++) {
-    const x = model.facialActions[base + local * 3] ?? 0
-    const y = model.facialActions[base + local * 3 + 1] ?? 0
-    const z = model.facialActions[base + local * 3 + 2] ?? 0
-    out[subset[local] ?? 0] = Math.hypot(x, y, z)
-  }
+  subset.forEach((v, local) => {
+    out.set(model.facialActions.subarray(base + local * 3, base + local * 3 + 3), v * 3)
+  })
   return out
+}
+
+function targetMagnitudes(model: AnnyModel, name: string): Float32Array {
+  const moves = targetVectors(model, name)
+  return Float32Array.from({ length: model.vertexCount }, (_, v) =>
+    Math.hypot(moves[v * 3]!, moves[v * 3 + 1]!, moves[v * 3 + 2]!),
+  )
 }
 
 function maxOf(values: Float32Array): number {
