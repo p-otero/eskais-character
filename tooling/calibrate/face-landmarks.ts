@@ -4,12 +4,15 @@
 // Usage: bun tooling/calibrate/face-landmarks.ts [--count=24]
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { bodyCoefficients, evaluateShape, neutralPhenotype } from "../../src/model/anny.ts"
+import { meshParts } from "../../src/model/regions.ts"
 import { loadAnny } from "../../test/load-anny.ts"
 import { startDetector } from "../browser/detector.ts"
 import { encodePng } from "../synth/png.ts"
 import { renderPick } from "../synth/raster.ts"
 import { prepareSubject, renderSubject, supersample } from "../synth/render.ts"
 import { makeSubjects } from "../synth/subjects.ts"
+import { dropStrays, separateLips } from "./lips.ts"
 
 const count = Number(process.argv.find((arg) => arg.startsWith("--count="))?.slice(8) ?? "24")
 const model = loadAnny()
@@ -60,7 +63,14 @@ for (const [index, subject] of subjects.entries()) {
 }
 await detector.close()
 void supersample
-const landmarks = maps.map((map, landmark) => {
+const shut = evaluateShape(model, {
+  body: bodyCoefficients(model, neutralPhenotype),
+  face: model.faceModifierLabels.map(() => 0),
+}).vertices
+const parts = meshParts(model, shut)
+const cleaned = maps.map((map) => dropStrays(map, shut))
+separateLips(model, cleaned, shut, (vertex) => parts[vertex] === 0)
+const landmarks = cleaned.map((map, landmark) => {
   const top = [...map.entries()].toSorted((a, b) => b[1] - a[1]).slice(0, 6)
   const total = top.reduce((sum, [, weight]) => sum + weight, 0)
   return {

@@ -37,6 +37,8 @@ export function writeMaterials(builder: GlbBuilder, meshes: CharacterMesh[], hai
       ...(material.alpha === "mask" ? { alphaMode: "MASK", alphaCutoff: 0.4 } : {}),
       ...(material.alpha === "blend" ? { alphaMode: "BLEND" } : {}),
       ...(role === "hair" || role === "glasses" ? { doubleSided: true } : {}),
+      // Cards reflect like plastic sheets; strands would send most of that light elsewhere.
+      ...(role === "hair" ? { extensions: { KHR_materials_specular: { specularFactor: 0.35 } } } : {}),
       ...(material.clearcoat
         ? { extensions: { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0.03 } } }
         : {}),

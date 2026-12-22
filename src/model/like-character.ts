@@ -3,15 +3,17 @@
 import type { LikenessTextures } from "../likeness/textures.ts"
 import type { V3 } from "../likeness/vec.ts"
 import { collarStrip, uvSpan, whitePatch, widestEdge } from "../likeness/head-map.ts"
-import { smoothstep } from "../likeness/vec.ts"
+import { luminance, smoothstep } from "../likeness/vec.ts"
 import { evaluateShape, type AnnyModel } from "./anny.ts"
 import { anchoredSkin, mouthInside, type Character, type CharacterInput, type CharacterMesh } from "./character.ts"
 import { computeNormals, srgbToLinear } from "./color-space.ts"
 import { buildHair, neutralHairProportions } from "./hair.ts"
-import type { Likeness } from "./likeness.ts"
+import { growLashes, type Lashes } from "./lashes.ts"
+import type { HairStrands, Likeness } from "./likeness.ts"
 import { dressBody, outfitPalettes, type DressedBody, type GarmentId } from "./outfit.ts"
 import { headFrame, meshParts, paintRegions, type HeadFrame } from "./regions.ts"
 import { icosphere } from "./sphere.ts"
+import { growTeeth } from "./teeth.ts"
 import { hairCards, type StrandPlace } from "./strand-hair.ts"
 import { wearGlasses } from "./worn-glasses.ts"
 
@@ -56,6 +58,7 @@ function textureBody(
   model: AnnyModel,
   likeness: Likeness,
   parts: Uint8Array,
+  inside: Uint8Array,
   dressed: DressedBody,
   normals: Float32Array,
   neck: V3,
@@ -110,7 +113,11 @@ function textureBody(
     const ids = [model.faces[t]!, model.faces[t + 1]!, model.faces[t + 2]!] as const
     if (parts[ids[0]]! >= 2) continue
     const low = Math.min(...ids.map((v) => heights[v]!))
-    const inHead = parts[ids[0]] === 0 && ids.every((v) => !Number.isNaN(uvs[v * 2]!)) && (!clothed || low > 0.012)
+    const inHead =
+      parts[ids[0]] === 0 &&
+      !ids.some((v) => inside[v]) &&
+      ids.every((v) => !Number.isNaN(uvs[v * 2]!)) &&
+      (!clothed || low > 0.012)
     const above = ids.every((v) => vertices[v * 3 + 1]! > neck[1] - 0.01)
     let kind: 1 | 2 | 3 = 3
     if (inHead && above && uvSpan(uvs, ...ids) <= widestEdge) kind = 1
@@ -136,6 +143,34 @@ function textureBody(
     uvs: Float32Array.from(outUv),
     indices: Uint16Array.from(indices),
     copies: Uint16Array.from(copies),
+  }
+}
+
+const join = (own: Float32Array, more: ArrayLike<number>) => {
+  const out = new Float32Array(own.length + more.length)
+  out.set(own)
+  out.set(more, own.length)
+  return out
+}
+
+interface Growth extends Lashes {
+  colors: ArrayLike<number>
+}
+
+/** Adds lashes or teeth to the body, so they move with the vertices they follow. */
+function grow(body: Skinned, more: Growth): Skinned {
+  const base = body.positions.length / 3
+  const count = more.follow.length
+  return {
+    positions: join(body.positions, more.positions),
+    normals: join(body.normals, more.normals),
+    colors: join(body.colors, more.colors),
+    uvs: join(
+      body.uvs,
+      Array.from({ length: count * 2 }, (_, k) => whitePatch[k % 2]!),
+    ),
+    indices: Uint16Array.from([...body.indices, ...more.indices.map((v) => v + base)]),
+    copies: Uint16Array.from([...body.copies, ...more.follow]),
   }
 }
 
@@ -183,6 +218,18 @@ function hangingSkin(model: AnnyModel, positions: Float32Array, bones: Float32Ar
 const repeat = (count: number, color: readonly number[]) =>
   Float32Array.from({ length: count * 3 }, (_, k) => color[k % 3]!)
 
+/** Strands shade each other, and the photo's colour already has that shade in it. */
+const selfShade = { straight: 1.3, curly: 1.55 }
+
+/** Light passes through fair hair, so its own shadows are shallower than dark hair's. */
+const shaded = (shades: ArrayLike<number>, own: readonly number[], lift = 1) => {
+  const color = own.map((value) => value * lift)
+  const fair = smoothstep(0.04, 0.35, luminance(color))
+  return Float32Array.from({ length: shades.length * 3 }, (_, k) =>
+    Math.min(color[k % 3]! * (1 + 0.35 * fair) * shades[Math.floor(k / 3)]! ** (1 - 0.55 * fair), 1),
+  )
+}
+
 export function buildLikeCharacter(input: LikeCharacterInput): Character {
   const { model, colors, likeness, textures } = input
   const outfit = input.outfit ?? "none"
@@ -203,13 +250,19 @@ export function buildLikeCharacter(input: LikeCharacterInput): Character {
   const frameTop = frame.eyeMid[1] - 0.6 * frame.eyeDistance
   const neckBone = model.boneLabels.indexOf("neck01") * 3
   const neck: V3 = [bones[neckBone]!, bones[neckBone + 1]!, bones[neckBone + 2]!]
-  const body = textureBody(model, likeness, parts, dressed, normals, neck, (v, under) => {
-    if (parts[v] === 1) return mouthInside
+  const brows = srgbToLinear(colors.brows)
+  const { inside, teeth } = growTeeth(model, shape.fitted, dressed.vertices, parts, frame)
+  const bare = textureBody(model, likeness, parts, inside, dressed, normals, neck, (v, under) => {
+    if (parts[v] === 1 || inside[v]) return mouthInside
     const id = dressed.garment[v] ?? (under && dressed.vertices[v * 3 + 1]! > neck[1] - 0.16 ? "top" : null)
     if (id) return garmentColor(id)
     // What is left of the head is its back.
-    return hairy && dressed.vertices[v * 3 + 1]! > frameTop ? hairColor.map((value) => value * 0.6) : skin
+    const behind = dressed.vertices[v * 3 + 2]! < frame.eyeMid[2] - 1.6 * frame.eyeDistance
+    return hairy && behind && dressed.vertices[v * 3 + 1]! > frameTop ? hairColor.map((value) => value * 0.6) : skin
   })
+  const lashes = growLashes(model, dressed.vertices, parts, frame)
+  const lashColor = brows.map((value) => Math.min(value * 0.35, 0.09))
+  const body = grow(grow(bare, { ...lashes, colors: repeat(lashes.follow.length, lashColor) }), teeth)
   const bodyBase = new Float32Array(body.positions)
   const source = (v: number) => (v < model.vertexCount ? v : body.copies[v - model.vertexCount]!)
   for (let v = 0; v < bodyBase.length / 3; v++)
@@ -250,7 +303,7 @@ export function buildLikeCharacter(input: LikeCharacterInput): Character {
     uvs: eyes.uvs,
     indices: eyes.indices,
     joint: Uint8Array.from({ length: eyes.count * 2 }, (_, v) => (v < eyes.count ? eyeLeft : eyeRight)),
-    material: { role: "eyes", color: textures.eyes, roughness: 0.3, clearcoat: true },
+    material: { role: "eyes", color: textures.eyes, roughness: 0.8, clearcoat: true },
   })
 
   const { eyeMid, eyeDistance: d } = headFrame(model, bones)
@@ -259,15 +312,13 @@ export function buildLikeCharacter(input: LikeCharacterInput): Character {
     centre: [0, eyeMid[1] + 0.35 * d, eyeMid[2] - 1.45 * d],
     scale: d / 0.062,
   }
-  const shaded = (shades: ArrayLike<number>) =>
-    Float32Array.from({ length: shades.length * 3 }, (_, k) => hairColor[k % 3]! * shades[Math.floor(k / 3)]!)
-  if (input.photoHair && likeness.hair) {
-    const hair = hairCards(likeness.hair, place)
+  const wearStrands = (name: "hair" | "beard", strands: HairStrands, color: readonly number[]) => {
+    const hair = hairCards(strands, place)
     meshes.push({
-      name: "hair",
+      name,
       positions: hair.positions,
       normals: hair.normals,
-      colors: shaded(hair.shades),
+      colors: shaded(hair.shades, color, strands.curly ? selfShade.curly : selfShade.straight),
       uvs: hair.uvs,
       indices: hair.indices,
       skin: hangingSkin(model, hair.positions, bones),
@@ -277,7 +328,10 @@ export function buildLikeCharacter(input: LikeCharacterInput): Character {
         roughness: 0.6,
       },
     })
-  } else {
+  }
+  if (likeness.beard) wearStrands("beard", likeness.beard, colors.beard ? srgbToLinear(colors.beard) : hairColor)
+  if (input.photoHair && likeness.hair) wearStrands("hair", likeness.hair, hairColor)
+  else {
     const regions = paintRegions(model, vertices, bareNormals, frame, parts)
     const hair = buildHair(input.hair, dressed.vertices, normals, model.faces, regions, frame, {
       proportions: input.hairProportions ?? neutralHairProportions,
@@ -288,7 +342,10 @@ export function buildLikeCharacter(input: LikeCharacterInput): Character {
         name: "hair",
         positions: hair.positions,
         normals: computeNormals(hair.positions, hair.indices),
-        colors: shaded(Float32Array.from({ length: count }, (_, v) => 0.4 + 0.6 * (hair.shade?.[v] ?? 1))),
+        colors: shaded(
+          Float32Array.from({ length: count }, (_, v) => 0.4 + 0.6 * (hair.shade?.[v] ?? 1)),
+          hairColor,
+        ),
         indices: hair.indices,
         ...(hair.anchors && hair.anchorWeights
           ? { skin: anchoredSkin(model, hair.anchors, hair.anchorWeights) }

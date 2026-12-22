@@ -159,7 +159,7 @@ export function sampleFaceColors(image: RgbaImage, landmarks: ArrayLike<number>)
         if (color) irisSamples.push(color)
       }
   }
-  const eyes = robustColor(irisSamples, 0.1, 0.5) ?? [90, 60, 40]
+  const eyes = robustColor(irisSamples, 0.25, 0.75) ?? [90, 60, 40]
 
   const browSamples: Rgb[] = []
   faceIndex.browUpper.forEach((upper, k) => {

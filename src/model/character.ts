@@ -46,7 +46,7 @@ export interface MeshMaterial {
 }
 
 export interface CharacterMesh {
-  name: "body" | "eyes" | "hair" | "glasses" | "lenses" | "arms"
+  name: "body" | "eyes" | "hair" | "beard" | "glasses" | "lenses" | "arms"
   positions: Float32Array
   normals: Float32Array
   /** Linear RGB per vertex. */

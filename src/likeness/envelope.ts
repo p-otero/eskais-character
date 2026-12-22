@@ -19,10 +19,11 @@ export interface EnvelopeInput {
   eyeMid: V3
   eyeDistance: number
   pose: Similarity
+  curly: boolean
 }
 
 export function hairEnvelope(
-  { positions, faces, head, eyeMid, eyeDistance: d, pose }: EnvelopeInput,
+  { positions, faces, head, eyeMid, eyeDistance: d, pose, curly }: EnvelopeInput,
   photo: PhotoHair,
 ) {
   const r = pose.rotation
@@ -125,6 +126,8 @@ export function hairEnvelope(
     }
     return out
   })
+  // Straight hair lies on the crown: more than this there is a head that leans further than the fit says.
+  const crownRoom = curly ? 0.15 : 0.03
   // How low it hangs beside the face.
   let lowest = 0
   for (const side of thickness) {
@@ -137,14 +140,17 @@ export function hairEnvelope(
     }
   }
   const hang = lowest ? ((lowest - capRows) / dropRows) * dropLength : 0
-  const long = hang > 1.75 * d
+  const earRow = capRows + Math.round(((0.5 * d) / dropLength) * dropRows)
+  const overEars = Math.min(...thickness.map((side) => Math.max(...side.slice(earRow - 2, earRow + 3))))
+  // Hair that covers both ears falls, however soon it ends; cropped sides lie flatter there.
+  const long = hang > 1.75 * d || (overEars > 0.016 && hang > 0.6 * d)
   const end = centre[1] - hang
   const smoothThickness = thickness.map((side) =>
     side.map((_, row) => {
       let sum = 0
       let count = 0
       for (let k = Math.max(row - 5, 0); k <= Math.min(row + 5, rows - 1); k++) {
-        sum += Math.max(side[k]!, 0)
+        sum += clamp(side[k]!, 0, k < capRows ? crownRoom : 0.15)
         count++
       }
       return sum / count

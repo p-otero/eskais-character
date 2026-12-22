@@ -39,7 +39,7 @@ const codec = {
 const person = model.faceModifierLabels.map((_, index) => ((index * 29) % 11) / 11 - 0.45)
 
 /** Someone drawn as flat shapes: skin, dark hair around it, a red top and, when asked, a pair of glasses. */
-function photograph() {
+function photograph(bearded = false) {
   const { vertices, bones } = evaluateShape(model, { body, face: person })
   const eye = model.boneLabels.indexOf("eye.L") * 3
   const eyeY = bones[eye + 1]!
@@ -67,12 +67,16 @@ function photograph() {
   const data = new Uint8ClampedArray(size * size * 4)
   const hair = new Uint8Array(size * size)
   const other = new Float32Array(size * size)
+  const beard = new Uint8Array(size * size)
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const face = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1
       const head = ((x - cx) / (rx * 1.25)) ** 2 + ((y - cy + ry * 0.2) / (ry * 1.25)) ** 2 < 1 && y < cy + ry * 0.3
       const color = face ? [205, 160, 135] : head ? [70, 48, 34] : y > chin[1] + 50 ? [150, 30, 30] : [180, 185, 190]
-      data.set([...color, 255], (y * size + x) * 4)
+      const tuft = bearded && Math.abs(x - cx) < rx * 0.7 && y > chin[1] - 30 && y < chin[1] + 60
+      const strand = x % 2 ? 40 : 90
+      data.set([...(tuft ? [strand, strand, strand] : color), 255], (y * size + x) * 4)
+      beard[y * size + x] = tuft ? 255 : 0
       hair[y * size + x] = head && !face ? 255 : 0
       for (const iris of [468, 473]) {
         const [ex, ey] = at(iris)
@@ -88,6 +92,7 @@ function photograph() {
     image: { data, width: size, height: size },
     detection: { landmarks, blendshapes: { ...map.blendshapeBaseline }, width: size, height: size },
     hair: { width: size, height: size, data: hair },
+    beard: { width: size, height: size, data: beard },
     parts,
   }
 }
@@ -95,7 +100,7 @@ function photograph() {
 const photo = photograph()
 const fit = fitFace(model, map, body, photo.detection, { iterations: 3 })
 
-function capture(): Promise<Captured> {
+function capture(seen = photo): Promise<Captured> {
   return captureLikeness({
     model,
     map,
@@ -103,12 +108,13 @@ function capture(): Promise<Captured> {
     face: fit.face,
     expression: fit.expression,
     pose: fit.pose,
-    detection: photo.detection,
-    image: photo.image,
-    hair: photo.hair,
+    detection: seen.detection,
+    image: seen.image,
+    hair: seen.hair,
+    beard: seen.beard,
     curly: false,
-    colors: { hair: [70, 48, 34], brows: [60, 40, 30], beard: null },
-    parts: photo.parts,
+    colors: { eyes: [60, 80, 110], hair: [70, 48, 34], brows: [60, 40, 30], beard: null },
+    parts: seen.parts,
     encode: codec.encode,
   })
 }
@@ -202,6 +208,18 @@ describe("likeness", () => {
     const [r, g, b] = captured.colors.top!
     expect(r).toBeGreaterThan(2 * Math.max(g, b))
   })
+
+  it("hangs a long beard from the chin, and none from a clean one", async () => {
+    expect(captured.likeness.beard).toBeNull()
+    const bearded = await capture(photograph(true))
+    const { points } = bearded.likeness.beard!
+    const heights = points.filter((_, k) => k % 3 === 1)
+    expect(Math.min(...heights)).toBeLessThan(-2.2)
+    expect(points.every((value) => Number.isFinite(value) && Math.abs(value) < 8)).toBe(true)
+    const file = await dress(bearded, { hairId: "none" })
+    expect(readJson(file.glb).meshes.map(({ name }) => name)).toContain("beard")
+    expect(await problems(file.glb)).toEqual([])
+  }, 60_000)
 
   it("writes valid files that keep every morph target, whatever the hair", async () => {
     const files = await Promise.all([

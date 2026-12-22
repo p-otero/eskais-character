@@ -37,6 +37,65 @@ export interface GlassesInput {
   gain: readonly number[]
 }
 
+/** The frame's last column and the middle row of its last few. */
+function outerEnd(solid: Uint8Array, half: number, tall: number): [column: number, row: number] {
+  let end = 0
+  const middles: number[] = []
+  for (let column = 0; column < half; column++) {
+    let [count, sum] = [0, 0]
+    for (let row = 0; row < tall; row++)
+      if (solid[row * half + column]) {
+        count++
+        sum += row
+      }
+    middles.push(sum / Math.max(count, 1))
+    if (count > 4) end = column
+  }
+  const last = middles.slice(Math.max(end - 5, 0), end + 1)
+  return [end, last.reduce((sum, row) => sum + row, 0) / last.length]
+}
+
+/** On a flat sheet the arms of a nodding head stick out like horns, so the frame ends right after its lens. */
+function trimArms(
+  mask: Float32Array,
+  solid: Uint8Array,
+  outside: Uint8Array,
+  half: number,
+  tall: number,
+  /** Height of the sheet in eye distances. */
+  height: number,
+) {
+  const spans = Array.from({ length: half }, (_, column) => {
+    let [first, last, glass] = [tall, -1, 0]
+    for (let row = 0; row < tall; row++) {
+      if (solid[row * half + column]) {
+        first = Math.min(first, row)
+        last = row
+      } else if (!outside[row * half + column]) glass++
+    }
+    return { first, last, glass }
+  })
+  const lens = spans.slice(Math.floor(half * 0.2), Math.floor(half * 0.6)).filter(({ last }) => last >= 0)
+  const highest = Math.min(...lens.map(({ first }) => first))
+  const lowest = Math.max(...lens.map(({ last }) => last))
+  let end = spans.findLastIndex(({ glass }) => glass > tall * 0.03)
+  if (end < half * 0.45) end = spans.findLastIndex(({ first, last }) => last - first > 0.5 * (lowest - highest))
+  // No frame is wider than the face.
+  end = Math.min(end, half * 0.82)
+  const margin = (tall * 0.04) / height
+  for (let column = Math.floor(half * 0.5); column < half; column++) {
+    const past = Math.max(column - end, 0) / (half * 0.09)
+    // Rounds off the corner where the arm was.
+    const room = margin - past ** 2 * tall * 0.2
+    for (let row = 0; row < tall; row++)
+      if (past > 1 || row < highest - room || row > lowest + room) {
+        mask[row * half + column] = 0
+        solid[row * half + column] = 0
+        outside[row * half + column] = 1
+      }
+  }
+}
+
 export function readGlasses(input: GlassesInput): ReadGlasses | null {
   const { image, parts, pose, positions, head, eyeMid, eyeDistance: d, eyeRadius, gain } = input
   const r = pose.rotation
@@ -95,21 +154,18 @@ export function readGlasses(input: GlassesInput): ReadGlasses | null {
   const solid = Uint8Array.from(mask, (value) => (value > 0.45 ? 1 : 0))
 
   // Without a frame to both sides of an eye it is not a pair of glasses.
-  let reach = 0
-  let hinge = 0
-  for (let column = 0; column < half; column++) {
-    let [count, sum] = [0, 0]
+  const [reach] = outerEnd(solid, half, tall)
+  if (reach < half * 0.45) return null
+  // Locks beside the temples can pass for one, but nothing of them is in front of the eyes.
+  let crossed = 0
+  const [from, to] = [Math.floor(half * 0.14), Math.floor(half * 0.66)]
+  for (let column = from; column < to; column++)
     for (let row = 0; row < tall; row++)
       if (solid[row * half + column]) {
-        count++
-        sum += row
+        crossed++
+        break
       }
-    if (count > 4) {
-      reach = column
-      hinge = sum / count
-    }
-  }
-  if (reach < half * 0.45) return null
+  if (crossed < (to - from) * 0.6) return null
 
   // Clear lenses: what the frame closes in.
   const outside = new Uint8Array(half * tall)
@@ -136,6 +192,7 @@ export function readGlasses(input: GlassesInput): ReadGlasses | null {
     visit(row, column + 1)
   }
 
+  trimArms(mask, solid, outside, half, tall, (top - bottom) / d)
   const colors: V3[] = []
   const texel = (row: number, column: number): V3 => {
     const [px, py] = onPhoto(side * ((column + 0.5) / half) * halfWidth, top - ((row + 0.5) / tall) * (top - bottom))
@@ -175,9 +232,11 @@ export function readGlasses(input: GlassesInput): ReadGlasses | null {
   let temple = 0
   for (const v of new Set(Array.from(head))) {
     const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!]
-    if (Math.abs(y - eyeMid[1]) < 0.012 && z > earZ + 0.018 && z < earZ + 0.04) temple = Math.max(temple, Math.abs(x))
+    if (Math.abs(y - eyeMid[1]) < 0.2 * d && z > eyeMid[2] - 0.95 * d && z < eyeMid[2] - 0.65 * d)
+      temple = Math.max(temple, Math.abs(x))
   }
-  const hingeX = (reach / half) * halfWidth
+  const [end, hinge] = outerEnd(solid, half, tall)
+  const hingeX = (end / half) * halfWidth
   const hingeY = Math.max(top - (hinge / tall) * (top - bottom), eyeMid[1] - 0.05 * d)
   const local = ([x, y, z]: V3): V3 => [x / d, (y - eyeMid[1]) / d, (z - eyeMid[2]) / d]
   return {
@@ -188,7 +247,7 @@ export function readGlasses(input: GlassesInput): ReadGlasses | null {
     depth: Float32Array.from({ length: 33 }, (_, k) => (depth((k / 32) * halfWidth) - eyeMid[2]) / d),
     arm: {
       from: local([hingeX, hingeY, depth(hingeX)]),
-      to: local([Math.max(temple + 0.003, hingeX * 0.92), eyeMid[1] + 0.06 * d, earZ]),
+      to: local([temple + 0.003, eyeMid[1] + 0.06 * d, earZ]),
     },
     color,
   }

@@ -2,7 +2,7 @@
   "timeHeadroom": 4,
   "stagesMs": {
     "detect-face": 276,
-    "colors": 423,
+    "colors": 1988,
     "detect-body": 208,
     "export": 1279,
     "fit-body": 203,
@@ -14,7 +14,7 @@
   "initMs": 4077,
   "longTasksOver50Ms": 0,
   "memoryMiB": 127,
-  "glbBytes": 8402840,
+  "glbBytes": 10841876,
   "downloads": {
     "MediaPipe WASM loader": {
       "gzip": 85306,

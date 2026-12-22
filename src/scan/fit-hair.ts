@@ -33,8 +33,6 @@ const lengths = [0.7, 0.85, 1.15, 1.3]
 /** Curls with at least this area (see HairOutline) stand off the head: an afro. Fewer are a short cut. */
 const afroArea = 0.6
 const gridSize = 160
-/** Hair the segmenter missed has to stick out over at least this share of the scalp's area; hugging heads don't. */
-const silhouetteShare = 0.47
 
 interface Grid {
   width: number
@@ -148,27 +146,6 @@ export function viewHead(
     regions[model.faces[t + 2] ?? 0] === Region.scalp
   draw(bare, project(person.vertices), model.faces, scalp)
   return { person, bare, project }
-}
-
-/**
- * The hair mask for hair the segmenter misses (pale curls against the sky, drawn hair): where the person sticks out
- * around the bare head, plus the scalp. Null when nothing much does. `chinY` is normalised: below it are clothes.
- */
-export function hairFromSilhouette({ bare }: HeadView, silhouette: PersonMask, chinY: number): PersonMask | null {
-  const { width, height } = bare
-  const person = resample(silhouette, width, height)
-  const data = new Uint8Array(width * height)
-  let outside = 0
-  let scalp = 0
-  for (let index = 0; index < data.length; index++) {
-    if (bare.hair[index] === 1) scalp++
-    // The fitted scalp can reach past the person, onto the background.
-    if ((person[index] ?? 0) <= 127) continue
-    const sticksOut = bare.depth[index] === Number.NEGATIVE_INFINITY && index / width < chinY * height
-    if (sticksOut) outside++
-    if (sticksOut || bare.hair[index] === 1) data[index] = 255
-  }
-  return outside < silhouetteShare * scalp ? null : { width, height, data }
 }
 
 export function fitHairToPhoto(

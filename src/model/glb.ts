@@ -357,7 +357,7 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
     asset: { version: "2.0", generator: "eskais-character" },
     extensionsUsed: [
       "KHR_mesh_quantization",
-      ...(materials.some((material) => material["extensions"]) ? ["KHR_materials_clearcoat"] : []),
+      ...new Set(materials.flatMap((material) => Object.keys(material["extensions"] ?? {}))),
     ],
     extensionsRequired: ["KHR_mesh_quantization"],
     scene: 0,

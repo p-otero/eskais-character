@@ -49,10 +49,10 @@ const feminine = await engine.restyle(character, { body: "feminine" }) // "mascu
   HTTP cache. Photos are scaled to at most 2048 px before processing.
 - **Body.** `hints.body` on a scan, or `restyle({ body })` later, rebuilds the body as masculine or feminine; face, hair
   and height stay, and `auto` brings the photos' body back. `character.body.options` lists the choices for a picker.
-- **Hair** follows the photo: a segmenter finds it, its length picks the styles to try, and the one whose outline
+- **Hair** follows the photo: two segmenters find it, its length picks the styles to try, and the one whose outline
   overlaps the photo's best is stretched to match (`character.hair.proportions`, `quality.hair`).
 - **Likeness.** The head takes the photo's own shape, its skin and glasses come from the photo, and the hair is grown
-  strand by strand from it (`hair.id` is `"photo"`, next to the catalogue in `hair.options`). Colours are corrected for
+  strand by strand from it, as is a beard that reaches past the chin (`hair.id` is `"photo"`, next to the catalogue in `hair.options`). Colours are corrected for
   the photo's light. For another skin tone, `restyle({ colors: { skin: "#8a5a3c" } })`.
 - **The character contains the person's likeness**: its GLB and `character.likeness` carry a skin texture taken from the
   photo. Ask for the person's permission, and store and share both as you would the photo itself.
@@ -92,9 +92,9 @@ yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
 
 - **Realistic.** The face shape and body proportions are fitted to the person; the skin and the hair come from the
   photo, and the user can change the hair for one from a CC0 catalogue.
-- **Known limits of the likeness.** Long beards are part of the skin, without volume; ponytails and hair hidden behind
-  the head are guessed; hard shadows stay in the skin; coloured light and reflections on glasses can shift the
-  skin tone.
+- **Known limits of the likeness.** Dreadlocks, braids and buns come out as loose hair; hats are left out, and what
+  they cover is guessed; faces photographed from the side, or in the dark, lose much of the resemblance. A frontal
+  photo in even light works best.
 - **It has a face**: fitted face modifiers plus the 52 ARKit-named expression morph targets, so it can be animated.
 - **Runs entirely in a browser or Electron** on an ordinary PC, and on phones where possible: WASM, WebGL or WebGPU,
   Web Workers. No Python at runtime (Python is used only at build time to bake the Anny assets).

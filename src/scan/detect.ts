@@ -47,8 +47,8 @@ export interface Detectors {
   detectBody(image: ImageBitmap): BodyDetection | null
   /** Hair confidence over the whole photo. */
   detectHair(image: ImageBitmap): PersonMask | null
-  /** What covers the face. */
-  detectParts(image: ImageBitmap, landmarks: Float32Array): FaceParts
+  /** What each pixel around the face is; `reach` is how far around, in face sizes. */
+  detectParts(image: ImageBitmap, landmarks: Float32Array, reach: number): FaceParts
   close(): void
 }
 
@@ -205,7 +205,7 @@ export async function createDetectors(options: DetectorOptions): Promise<Detecto
           detectFace: (image) => readFace(faceLandmarker, image),
           detectBody: (image) => readBody(poseLandmarker, image),
           detectHair: (image) => readHair(hairSegmenter, image),
-          detectParts: (image, landmarks) => readParts(partsSegmenter, image, landmarks),
+          detectParts: (image, landmarks, reach) => readParts(partsSegmenter, image, landmarks, reach),
           close() {
             faceLandmarker.close()
             poseLandmarker.close()
@@ -271,8 +271,8 @@ function readHair(segmenter: ImageSegmenter, image: ImageBitmap): PersonMask | n
   return mask
 }
 
-function readParts(segmenter: ImageSegmenter, image: ImageBitmap, landmarks: Float32Array): FaceParts {
-  const crop = faceCrop(landmarks, image.width, image.height)
+function readParts(segmenter: ImageSegmenter, image: ImageBitmap, landmarks: Float32Array, reach: number): FaceParts {
+  const crop = faceCrop(landmarks, image.width, image.height, reach)
   const size = 256
   const canvas = new OffscreenCanvas(size, size)
   const context = canvas.getContext("2d")

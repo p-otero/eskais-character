@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
+import { partClass } from "../../src/likeness/parts.ts"
 import { bodyCoefficients, evaluateShape, neutralPhenotype } from "../../src/model/anny.ts"
 import { fitHair, type HairProportions } from "../../src/model/hair.ts"
 import type { RgbaImage } from "../../src/scan/colors.ts"
 import type { PersonMask } from "../../src/scan/detect.ts"
 import type { Similarity } from "../../src/scan/fit-face.ts"
-import { fitHairToPhoto, hairFromSilhouette, viewHead } from "../../src/scan/fit-hair.ts"
+import { fitHairToPhoto, viewHead } from "../../src/scan/fit-hair.ts"
+import { readHairMasks } from "../../src/scan/hair-mask.ts"
 import { readHairOutline } from "../../src/scan/hair-outline.ts"
 import { readHairTexture, textureThresholds } from "../../src/scan/texture.ts"
 import { loadAnny } from "../load-anny.ts"
@@ -98,21 +100,50 @@ describe("fitHairToPhoto", () => {
   })
 })
 
-/** The person mask of somebody with a style, or bald. */
-const silhouette = (id: string | null): PersonMask => {
-  const hair = id ? maskOf(id, { volume: 1.7, length: 1 }) : null
-  const { width, height, depth } = view.bare
-  const at = (k: number) =>
-    Math.floor(((Math.floor(k / width) + 0.5) * photo.height) / height) * photo.width +
-    Math.floor((((k % width) + 0.5) * photo.width) / width)
-  const data = depth.map((z, k) => (z > Number.NEGATIVE_INFINITY || hair?.data[at(k)] === 255 ? 255 : 0))
-  return { width, height, data: Uint8Array.from(data) }
-}
+const inFace = (x: number, y: number) => Math.abs(x - 100) < 30 && y > 50 && y < 170
+const hairCap = (x: number, y: number) => Math.abs(x - 100) < 35 && y > 25 && y <= 50
 
-describe("hairFromSilhouette", () => {
-  it("finds the hair the segmenter missed, and none on a bald head", () => {
-    expect(hairFromSilhouette(view, silhouette("afro"), 0.5)).not.toBeNull()
-    expect(hairFromSilhouette(view, silhouette(null), 0.5)).toBeNull()
+describe("readHairMasks", () => {
+  const size = 200
+  const landmarks = new Float32Array(478 * 3).fill(0.5)
+  const place = (index: number, x: number, y: number) => landmarks.set([x / size, y / size, 0], index * 3)
+  place(10, 100, 50)
+  place(152, 100, 130)
+  place(234, 70, 90)
+  place(454, 130, 90)
+  const draw = (shows: (x: number, y: number) => boolean) =>
+    Float32Array.from({ length: size * size }, (_, k) => (shows(k % size, Math.floor(k / size)) ? 1 : 0))
+  const masks = (hair: (x: number, y: number) => boolean, segmented: (x: number, y: number) => boolean) => {
+    const classes = Object.values(partClass).map(() => new Float32Array(size * size))
+    classes[partClass.hair] = draw(hair)
+    classes[partClass.face] = draw(inFace)
+    const data = Uint8Array.from(draw(segmented), (value) => value * 255)
+    const parts = { left: 0, top: 0, side: size, size, classes }
+    return readHairMasks({ width: size, height: size, data }, parts, landmarks, { width: size, height: size })
+  }
+  const at = (mask: PersonMask, x: number, y: number) => mask.data[y * size + x]!
+
+  it("keeps the hair either segmenter finds", () => {
+    const left = masks(hairCap, (x, y) => hairCap(x, y) && x < 100)
+    const right = masks((x, y) => hairCap(x, y) && x < 100, hairCap)
+    for (const { hair } of [left, right]) expect([at(hair, 80, 40), at(hair, 120, 40)]).toEqual([255, 255])
+  })
+
+  it("tells a beard from the hair", () => {
+    const { hair, beard } = masks(hairCap, (x, y) => hairCap(x, y) || (inFace(x, y) && y > 120))
+    expect([at(beard, 100, 150), at(beard, 100, 40)]).toEqual([255, 0])
+    expect([at(hair, 100, 150), at(hair, 100, 40)]).toEqual([0, 255])
+  })
+
+  it("finds no hair on a bald head", () => {
+    expect(
+      Math.max(
+        ...masks(
+          () => false,
+          () => false,
+        ).hair.data,
+      ),
+    ).toBe(0)
   })
 })
 
@@ -190,16 +221,20 @@ describe("readHairTexture", () => {
     height: size,
     data: Uint8Array.from({ length: size * size }, (_, k) => (Math.floor(k / size) < 120 ? 255 : 0)),
   }
+  const none: PersonMask = { ...mask, data: new Uint8Array(size * size) }
+
   it("tells strands that run together from curls", () => {
     const straight = readHairTexture(
       picture((x) => 120 + 60 * Math.sin(x / 2)),
       landmarks,
       mask,
+      none,
     )
     const curly = readHairTexture(
       picture((x, y) => 80 + 100 * noise(x >> 2, y >> 2)),
       landmarks,
       mask,
+      none,
     )
     expect(straight.coherence).toBeGreaterThan(0.8)
     expect(curly.coherence).toBeLessThan(textureThresholds.curly)
@@ -208,7 +243,7 @@ describe("readHairTexture", () => {
   it("sees a beard by its detail, not by a tint or a shadow", () => {
     const shadowed = picture((_, y) => (y > 260 ? 90 : 180))
     const bearded = picture((x, y) => (y > 260 ? 60 + 90 * noise(x, y) : 180))
-    expect(readHairTexture(shadowed, landmarks, mask).beard).toBe(false)
-    expect(readHairTexture(bearded, landmarks, mask).beard).toBe(true)
+    expect(readHairTexture(shadowed, landmarks, mask, none).beard).toBe(false)
+    expect(readHairTexture(bearded, landmarks, mask, none).beard).toBe(true)
   })
 })

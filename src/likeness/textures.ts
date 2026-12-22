@@ -95,7 +95,8 @@ export async function likenessTextures(input: TextureInput): Promise<LikenessTex
   const { likeness, colors, encode } = input
   const skin = srgbToLinear(colors.skin)
   const painting = await photoPainting(likeness, skin, input.decode)
-  const under = input.hairy ? (srgbToLinear(colors.hair).map((value) => value * 0.6) as V3) : null
+  // Between the strands of a hairline shows skin as much as hair.
+  const under = input.hairy ? (srgbToLinear(colors.hair).map((value, k) => value * 0.4 + skin[k]! * 0.25) as V3) : null
   finishSkin(painting, likeness.hairline, under, input.cloth && { skin, cloth: input.cloth })
   const { size, color } = painting
   const data = new Uint8ClampedArray(size * size * 4)
@@ -106,7 +107,7 @@ export async function likenessTextures(input: TextureInput): Promise<LikenessTex
   const [skinImage, eyes, strands, sheen] = await Promise.all([
     encode({ width: size, height: size, data }, "image/jpeg"),
     encode(eyeTexture(srgbToLinear(colors.eyes), input.irisShare), "image/jpeg"),
-    likeness.hair ? encode(strandTexture(), "image/png") : null,
+    likeness.hair || likeness.beard ? encode(strandTexture(), "image/png") : null,
     encode(sheenTexture(), "image/png"),
   ])
   return { skin: skinImage, normal: likeness.skin.normal, sheen, eyes, strands }
