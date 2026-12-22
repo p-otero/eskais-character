@@ -17,6 +17,7 @@ const types = {
   ".png": "image/png",
   ".bin": "application/octet-stream",
   ".task": "application/octet-stream",
+  ".tflite": "application/octet-stream",
   ".glb": "model/gltf-binary",
 }
 
@@ -29,7 +30,7 @@ const remote = {
     return own && join(root, "assets", own[1])
   },
   "storage.googleapis.com": (path) => {
-    const match = path.match(/^\/mediapipe-models\/.+\/float16\/1\/([a-z_]+\.task)$/)
+    const match = path.match(/^\/mediapipe-models\/.+\/float(?:16|32)\/1\/([a-z0-9_]+\.(?:task|tflite))$/)
     return match && join(root, ".cache/models", match[1])
   },
 }

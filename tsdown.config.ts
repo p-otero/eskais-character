@@ -1,4 +1,4 @@
-// Library build into a flat dist/: public entries without MediaPipe (react and three stay external), and one
+// Library build into a flat dist/: public entries without MediaPipe (react stays external), and one
 // self-contained worker that works whether a bundler processes it or only copies it. Source paths are rewritten to
 // dist paths: `./worker.ts` becomes `./worker.js`, and the package's assets sit one level up instead of two.
 import { MagicString } from "magic-string"
@@ -33,12 +33,11 @@ export default defineConfig([
     entry: {
       index: "src/scan/index.ts",
       react: "src/react/index.ts",
-      three: "src/three/index.ts",
       motion: "src/motion/index.ts",
     },
     clean: true,
     dts: true,
-    deps: { neverBundle: ["react", "three", /^three\//, "@mediapipe/tasks-vision"] },
+    deps: { neverBundle: ["react", "@mediapipe/tasks-vision"] },
   },
   {
     ...shared,

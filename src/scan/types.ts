@@ -1,7 +1,8 @@
 // Public types of `@eskais/character/scan`: the contract with the UI library.
 
 import type { Phenotype } from "../model/anny.ts"
-import type { HairLength } from "../model/hair.ts"
+import type { HairLength, HairProportions } from "../model/hair.ts"
+import type { Likeness } from "../model/likeness.ts"
 import type { ScanErrorCode } from "./errors.ts"
 
 /** sRGB colour as "#rrggbb". */
@@ -17,22 +18,24 @@ export interface ScanInput {
 export interface ScanHints {
   /** Stature, when the user gives it: photos alone don't carry absolute scale. */
   heightCm?: number
+  /**
+   * The body to build: `auto` (the default) reads it from the body photo, and without one stays halfway between the two.
+   */
+  body?: BodyType
 }
+
+export type BodyType = "auto" | "masculine" | "feminine"
 
 export interface ScanOptions {
   signal?: AbortSignal
   hints?: ScanHints
-  /** The look of the finished character; defaults to soft toon, stylize 0.5, casual outfit. */
+  /** What the finished character wears; the casual outfit by default. */
   look?: LookOptions
 }
 
-export type StyleId = "soft-toon" | "cel-outline" | "low-poly" | "clay"
 export type OutfitId = "casual" | "hoodie" | "none"
 
 export interface CharacterLook {
-  style: StyleId
-  /** 0 keeps the fitted proportions; 1 is the strongest stylisation (larger head and eyes, smaller nose and mouth). */
-  stylize: number
   /** "none" shows the fitted body in underwear: meant for internal use, not for display. */
   outfit: OutfitId
 }
@@ -42,10 +45,22 @@ export type LookOptions = Partial<CharacterLook>
 export interface RestyleOptions extends LookOptions {
   /** A hair style id from `character.hair.options`. */
   hair?: string
-  colors?: Partial<CharacterColors>
+  /** Brows and beard are part of the photo's skin, so they are not here. */
+  colors?: Partial<Pick<CharacterColors, "skin" | "eyes" | "hair" | "top">>
+  /** Rebuilds the body as masculine or feminine, or back to the photos' (`auto`); face, hair and stature stay. */
+  body?: BodyType
 }
 
-export type ScanStage = "load" | "detect-face" | "detect-body" | "fit-body" | "fit-face" | "colors" | "hair" | "export"
+export type ScanStage =
+  | "load"
+  | "detect-face"
+  | "detect-body"
+  | "fit-body"
+  | "fit-face"
+  | "colors"
+  | "hair"
+  | "likeness"
+  | "export"
 
 export interface CharacterColors {
   skin: Hex
@@ -54,13 +69,32 @@ export interface CharacterColors {
   brows: Hex
   /** null when no beard was found. */
   beard: Hex | null
+  /** The garment at the neck, from the face photo; null (or absent) for the outfit's own colour. */
+  top?: Hex | null
 }
 
 export interface HairChoice {
+  /** `photo` is the hair read off the photo strand by strand; the rest are the catalogue's. */
   id: string
+  /** The catalogue's style nearest to the photo's hair. */
+  closest: string
   length: HairLength
+  /** How the style is stretched to match the photo's outline. */
+  proportions: HairProportions
   /** Every style the user can switch to. */
   options: { id: string; label: string; length: HairLength }[]
+}
+
+export interface BodyChoice {
+  type: BodyType
+  /** Every body the user can switch to. */
+  options: { id: BodyType; label: string }[]
+  /** What the photos gave: every switch starts from it. */
+  fitted: CharacterParams
+  /** A body photo measured the build, so a switch keeps it. */
+  measured: boolean
+  /** Metres a switch keeps, when a body photo or `heightCm` gave them; null lets each body have its own. */
+  stature: number | null
 }
 
 export interface CharacterParams {
@@ -79,8 +113,16 @@ export interface Character {
   params: CharacterParams
   colors: CharacterColors
   hair: HairChoice
-  look: CharacterLook & { styles: { id: StyleId; label: string }[]; outfits: OutfitId[] }
-  quality: { face: number; body: number | null; warnings: string[] }
+  body: BodyChoice
+  look: CharacterLook & { outfits: OutfitId[] }
+  /**
+   * What the photo adds to the parameters: the head's shape, the skin, the hair and the glasses. It pictures the
+   * person, as the GLB does: treat both as you would their photo. Opaque: keep it with the character, `restyle` needs
+   * it. Null only in characters scanned by 0.1.
+   */
+  likeness: Likeness | null
+  /** 0..1 each; `hair` is how much the character's hair overlaps the photo's, seen from the front. */
+  quality: { face: number; body: number | null; hair: number | null; warnings: string[] }
 }
 
 export type { ScanErrorCode }

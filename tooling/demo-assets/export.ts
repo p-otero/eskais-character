@@ -1,27 +1,25 @@
 // Demo assets for the UI library's ModelScan / ModelViewer docs, from a synthetic person (never a real one): a real
-// scan of the committed fixture recorded as a replayable event stream, and compact character GLBs in two styles with
-// an idle and a wave clip. Usage: bun tooling/demo-assets/export.ts [--subject=s001]
+// scan of the committed fixture recorded as a replayable event stream, and compact character GLBs, as scanned and
+// restyled, with an idle and a wave clip. Usage: bun tooling/demo-assets/export.ts [--subject=s002]
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
-import { bodyCoefficients } from "../../src/model/anny.ts"
-import { writeCharacterGlb, type CompactOptions, type Rgb } from "../../src/model/glb.ts"
-import { hairStyle } from "../../src/model/hair.ts"
-import { stylePresets, type StyleId } from "../../src/model/style.ts"
+import { morphTargetNames, type CompactOptions } from "../../src/model/glb.ts"
+import type { RestyleOptions } from "../../src/scan/types.ts"
 import { loadAnny } from "../../test/load-anny.ts"
-import { loadHair } from "../../test/load-hair.ts"
 import { buildHarness } from "../browser/build-harness.mjs"
 import { openPage, root } from "../browser/serve.mjs"
 import { validateGlb } from "../validate-glb.mjs"
 import type { SynthManifest } from "../synth/generate.ts"
 
-const subjectId = process.argv.find((arg) => arg.startsWith("--subject="))?.slice(10) ?? "s001"
+const subjectId = process.argv.find((arg) => arg.startsWith("--subject="))?.slice(10) ?? "s002"
 const out = join(root, "demo-assets")
 const fixtures = join(root, "fixtures/synthetic")
 const manifest = JSON.parse(readFileSync(join(fixtures, "manifest.json"), "utf8")) as SynthManifest
 const subject = manifest.subjects.find((entry) => entry.id === subjectId)
 if (!subject) throw new Error(`No fixture subject ${subjectId}.`)
-const styles: StyleId[] = ["soft-toon", "cel-outline"]
+const files = ["character.glb", "character-restyled.glb"]
+const changes: RestyleOptions[] = [{}, { outfit: "hoodie", hair: "ponytail" }]
 // The targets the docs need: all of the body's first components, the observable face modifiers, every expression.
 const compact: CompactOptions = {
   bodyTargets: 3,
@@ -57,9 +55,10 @@ let recorded: {
     params: { phenotype: Record<string, number>; face: Record<string, number> }
     colors: Record<string, string | null>
     hair: string
-    look: { stylize: number; outfit: "casual" | "hoodie" | "none" }
+    look: { outfit: string }
   }
 }
+let exported: { glb: string; targetNames: string[] }[]
 try {
   await page.evaluate(() =>
     (globalThis as never as { harness: { init(a: string, b: string): Promise<unknown> } }).harness.init("CPU", "full"),
@@ -76,75 +75,51 @@ try {
       ),
     images,
   )
+  exported = await page.evaluate(
+    ([options, targets]) =>
+      (
+        globalThis as never as { harness: { compactGlbs(a: RestyleOptions[], b: CompactOptions): Promise<never> } }
+      ).harness.compactGlbs(options, targets),
+    [changes, compact] as const,
+  )
 } finally {
   await browser.close()
 }
 
-const model = loadAnny()
-loadHair()
-const model0 = recorded.character
-const hex = (value: string): Rgb => [1, 3, 5].map((i) => Number.parseInt(value.slice(i, i + 2), 16)) as Rgb
-const colors = {
-  skin: hex(model0.colors["skin"]!),
-  eyes: hex(model0.colors["eyes"]!),
-  hair: hex(model0.colors["hair"]!),
-  brows: hex(model0.colors["brows"]!),
-  beard: model0.colors["beard"] ? hex(model0.colors["beard"]) : null,
-}
+const names = morphTargetNames(loadAnny())
 mkdirSync(out, { recursive: true })
 const report: Record<string, unknown> = {}
-let replayNames: string[] = []
-let replayScales: Float32Array = new Float32Array()
-let fullNames: string[] = []
-for (const style of styles) {
-  const result = writeCharacterGlb({
-    model,
-    body: bodyCoefficients(model, model0.params.phenotype as never),
-    face: model.faceModifierLabels.map((label) => model0.params.face[label] ?? 0),
-    colors,
-    hair: hairStyle(model0.hair),
-    look: { style: stylePresets[style], stylize: model0.look.stylize, outfit: model0.look.outfit },
-    compact,
-    clips: ["idle", "wave"],
-    mode: "character",
-  })
-  const file = `character-${style}.glb`
-  writeFileSync(join(out, file), result.glb)
-  const { errors, warnings } = await validateGlb(result.glb)
+for (const [index, file] of files.entries()) {
+  const glb = Buffer.from(exported[index]!.glb, "base64")
+  writeFileSync(join(out, file), glb)
+  const { errors } = await validateGlb(glb)
   if (errors.length > 0) throw new Error(`${file}: ${JSON.stringify(errors.slice(0, 3))}`)
   report[file] = {
-    bytes: result.glb.byteLength,
-    gzip: gzipSync(result.glb, { level: 9 }).byteLength,
-    warnings: warnings.length,
-    targets: result.targetNames.length,
+    bytes: glb.byteLength,
+    gzip: gzipSync(glb, { level: 9 }).byteLength,
+    targets: exported[index]!.targetNames.length,
   }
-  replayNames = result.targetNames
-  replayScales = result.targetScales ?? new Float32Array(replayNames.length).fill(1)
-  fullNames = writeCharacterGlb({
-    model,
-    body: new Float32Array(model.bodyRank),
-    face: new Float32Array(32),
-    colors,
-    hair: hairStyle("none"),
-    mode: "base",
-  }).targetNames
 }
+const first = Buffer.from(exported[0]!.glb, "base64")
+const { meshes } = JSON.parse(first.subarray(20, 20 + first.readUInt32LE(12)).toString()) as {
+  meshes: { name: string; extras: { targetNames: string[]; targetScales: number[] } }[]
+}
+const { targetNames, targetScales } = meshes.find((mesh) => mesh.name === "body")!.extras
 
 // The stream, with its weights re-aligned to the compact GLBs' targets and multiplied by their scales.
 const remap = (weights: number[]) =>
-  replayNames.map((name, index) => {
-    const full = fullNames.indexOf(name)
-    return Math.round((full < 0 ? 0 : (weights[full] ?? 0)) * (replayScales[index] ?? 1) * 1e5) / 1e5
+  targetNames.map((name, index) => {
+    const full = names.indexOf(name)
+    return Math.round((full < 0 ? 0 : (weights[full] ?? 0)) * (targetScales[index] ?? 1) * 1e5) / 1e5
   })
 const events = recorded.events.map((event) => {
   if (event.type === "progress") return { ...event, weights: remap(event["weights"] as number[]) }
-  if (event.type === "model")
-    return { type: "model", at: event.at, glb: "character-soft-toon.glb", targetNames: replayNames }
+  if (event.type === "model") return { type: "model", at: event.at, glb: files[0], targetNames }
   if (event.type === "done")
     return {
       type: "done",
       at: event.at,
-      character: { glb: "character-soft-toon.glb", ...model0, weights: remap(event["weights"] as number[]) },
+      character: { glb: files[0], ...recorded.character, weights: remap(event["weights"] as number[]) },
     }
   if (event.type === "landmarks")
     return { ...event, points: (event["points"] as number[]).map((value) => Math.round(value * 1e4) / 1e4) }
@@ -155,8 +130,8 @@ writeFileSync(
   JSON.stringify({
     note: "A recorded scan of a synthetic person (tooling/synth, CC0). Weights are aligned with targetNames and already multiplied by targetScales, so they apply to the GLBs here as they are. Mask events carry their bytes base64-encoded in data (row-major, 0-255 person confidence).",
     subject: subjectId,
-    targetNames: replayNames,
-    targetScales: Array.from(replayScales),
+    targetNames,
+    targetScales,
     events,
   }) + "\n",
 )

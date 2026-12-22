@@ -47,6 +47,33 @@ export class GlbBuilder {
     })
   }
 
+  vec2(data: Float32Array): number {
+    return this.accessor({
+      bufferView: this.view(data, ARRAY_BUFFER),
+      componentType: FLOAT,
+      count: data.length / 2,
+      type: "VEC2",
+    })
+  }
+
+  /** Coordinates within 0..1, as shorts: half the size of floats. */
+  shortUvs(data: Float32Array): number {
+    return this.accessor({
+      bufferView: this.view(
+        Uint16Array.from(data, (value) => Math.round(Math.min(Math.max(value, 0), 1) * 65535)),
+        ARRAY_BUFFER,
+      ),
+      componentType: UNSIGNED_SHORT,
+      normalized: true,
+      count: data.length / 2,
+      type: "VEC2",
+    })
+  }
+
+  image(image: { bytes: Uint8Array; type: string }): Json {
+    return { bufferView: this.view(image.bytes), mimeType: image.type }
+  }
+
   indices(data: ArrayLike<number>): number {
     let max = 0
     for (let index = 0; index < data.length; index++) max = Math.max(max, data[index] ?? 0)

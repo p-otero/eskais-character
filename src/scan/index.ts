@@ -8,6 +8,8 @@ export type { AssetUrls } from "./loader.ts"
 export { CapabilityError } from "./errors.ts"
 export type { Delegate } from "./detect.ts"
 export type {
+  BodyChoice,
+  BodyType,
   Character,
   CharacterColors,
   CharacterLook,
@@ -23,13 +25,11 @@ export type {
   ScanInput,
   ScanOptions,
   ScanStage,
-  StyleId,
 } from "./types.ts"
 export { hairCatalogue } from "../model/hair.ts"
-export { stylePresets, styleIds } from "../model/style.ts"
-export type { StylePreset } from "../model/style.ts"
 export { outfitIds } from "../model/outfit.ts"
 export { defaultLook } from "./look.ts"
+export { bodyTypes } from "./body-type.ts"
 export type { HairStyle, HairLength } from "../model/hair.ts"
 
 import type { ScanEngine, ScanEngineOptions } from "./engine.ts"

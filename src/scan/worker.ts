@@ -54,7 +54,14 @@ scope.addEventListener("message", (message) => {
       // Nothing is downloaded on a browser that can't scan.
       detectors = Promise.resolve()
         .then(requireWebgl2)
-        .then(() => createDetectors({ urls, delegate: request.delegate, poseModel: request.poseModel, download }))
+        .then(() =>
+          createDetectors({
+            urls,
+            delegate: request.delegate,
+            poseModel: request.poseModel,
+            download,
+          }),
+        )
       // Everything a scan needs is downloaded here, so the scan itself never touches the network.
       const assets = Promise.resolve()
         .then(requireWebgl2)
@@ -92,8 +99,9 @@ scope.addEventListener("message", (message) => {
     }
     case "restyle": {
       void loadModel(urls)
-        .then((model) => {
-          const character = exportCharacter(model, request.input)
+        .then(async (model) => {
+          await loadHairAsset(urls)
+          const character = await exportCharacter(model, request.input)
           post({ type: "restyled", id: request.id, character }, [character.glb.buffer])
         })
         .catch((error: unknown) => {

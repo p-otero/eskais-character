@@ -102,6 +102,24 @@
       "checked": "2026-11-19"
     },
     {
+      "name": "hair_segmenter.tflite",
+      "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite",
+      "sha256": "2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84",
+      "bytes": 781618,
+      "licence": "Apache-2.0",
+      "licenceNote": "Google's Hair Segmentation model card (2019-01-14): 'Licensed under Apache License, Version 2.0'.",
+      "checked": "2026-12-22"
+    },
+    {
+      "name": "selfie_multiclass_256x256.tflite",
+      "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite",
+      "sha256": "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0",
+      "bytes": 16371837,
+      "licence": "Apache-2.0",
+      "licenceNote": "Google's Multiclass Segmentation model card (2023-05-10): 'Licensed under Apache License, Version 2.0'. Only downloaded by engines created with realistic: true.",
+      "checked": "2026-12-22"
+    },
+    {
       "name": "vision_wasm_module_internal.js",
       "url": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm/vision_wasm_module_internal.js",
       "sha256": "d29996249490361715c769c6a49b43ad47e6ac9a28a8e8bce8d02b238e897851",

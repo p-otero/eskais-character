@@ -1,7 +1,7 @@
 # @eskais/character
 
-A local, in-browser engine that turns photos into a **stylised, rigged character with a face**, and later animates
-it. Nothing is processed in the cloud.
+A local, in-browser engine that turns photos into a **realistic, rigged character that looks like the
+person**, with a face that can be animated. Nothing is processed in the cloud.
 
 The engine produces data only: a scan event stream, morph-target weights, colours, a hair choice and a GLB. Screens
 live in the Eskais UI component library (`ModelViewer`, `ModelScan`), which consumes that data.
@@ -10,7 +10,7 @@ live in the Eskais UI component library (`ModelViewer`, `ModelScan`), which cons
 
 ```sh
 npm install @eskais/character
-# optional peers: react (for @eskais/character/react), three (for @eskais/character/three)
+# optional peer: react (for @eskais/character/react)
 ```
 
 ESM only, for browsers and Electron renderers (WebGL2 required).
@@ -33,8 +33,9 @@ for await (const event of engine.scan({ face: faceFile, body: bodyFile }, { sign
   if (event.type === "error") showError(event.error.code) // e.g. "no-face"
 }
 
-// Another look, without the photo:
-const clay = await engine.restyle(character, { style: "clay", stylize: 0.8, hair: "ponytail" })
+// Changes, without the photo:
+const hoodie = await engine.restyle(character, { outfit: "hoodie", hair: "ponytail" })
+const feminine = await engine.restyle(character, { body: "feminine" }) // "masculine", or "auto" for the photos' own
 ```
 
 - **Start.** Importing the package and creating an engine do nothing, so both are safe while prerendering. The first
@@ -46,15 +47,23 @@ const clay = await engine.restyle(character, { style: "clay", stylize: 0.8, hair
 - **Cancel** with the `AbortSignal`: the iterator throws its `AbortError`, and a download nobody else waits for stops.
 - **Memory.** `engine.dispose()` stops the worker and frees everything; the engine stays usable and loads again from the
   HTTP cache. Photos are scaled to at most 2048 px before processing.
+- **Body.** `hints.body` on a scan, or `restyle({ body })` later, rebuilds the body as masculine or feminine; face, hair
+  and height stay, and `auto` brings the photos' body back. `character.body.options` lists the choices for a picker.
+- **Hair** follows the photo: a segmenter finds it, its length picks the styles to try, and the one whose outline
+  overlaps the photo's best is stretched to match (`character.hair.proportions`, `quality.hair`).
+- **Likeness.** The head takes the photo's own shape, its skin and glasses come from the photo, and the hair is grown
+  strand by strand from it (`hair.id` is `"photo"`, next to the catalogue in `hair.options`). Colours are corrected for
+  the photo's light. For another skin tone, `restyle({ colors: { skin: "#8a5a3c" } })`.
+- **The character contains the person's likeness**: its GLB and `character.likeness` carry a skin texture taken from the
+  photo. Ask for the person's permission, and store and share both as you would the photo itself.
 - **Phones.** Pass `poseModel: "lite"` for a 3.6 MB smaller download.
 
 The character's GLB carries two clips, `idle` and `wave`, posed for its own body: the arms hang as far as that body has
 room for, and both clips start and end on the same stance. With no clip playing the skeleton is in its A-pose, so play
 `idle` or hold its first frame. The `model` event's GLB (for live morphing) has none.
 
-With three.js, `styleCharacter(gltf.scene)` from `@eskais/character/three` builds the style the GLB was exported with
-(toon ramp, rim light, outline). With React, `useCharacterScan(engine)` from `@eskais/character/react` maps the events
-to state.
+Materials are glTF's own physically based ones: any renderer draws them as they are, best with an environment map. With
+React, `useCharacterScan(engine)` from `@eskais/character/react` maps the events to state.
 
 ### Bundlers and where the files come from
 
@@ -65,6 +74,8 @@ to state.
 | Hair styles (`assets/hair/hair.bin`)                       | 0.37 MB (0.19 MB brotli)                       | Same as the body model                                                                               |
 | MediaPipe WASM and loader                                  | 15 MB (2.9 MB brotli)                          | `cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm/`                                           |
 | Face and pose models                                       | 3.8 + 9.4 MB (5.8 MB with `poseModel: "lite"`) | `storage.googleapis.com/mediapipe-models/…/float16/1/`                                               |
+| Hair segmenter                                             | 0.8 MB                                         | `storage.googleapis.com/mediapipe-models/…/float32/1/`                                               |
+| Multiclass segmenter                                       | 16 MB                                          | `storage.googleapis.com/mediapipe-models/…/float32/1/`                                               |
 
 Every file is checked against a pinned size and SHA-256 before use, wherever it comes from. To serve everything
 yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
@@ -79,9 +90,11 @@ yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
 
 ## Scope
 
-- **Stylised, not realistic.** The face shape and body proportions are fitted to the person; skin, eye, hair, brow
-  and beard colours are sampled from the photo; hair is picked from a CC0 catalogue and the user can change it;
-  materials are toon-friendly.
+- **Realistic.** The face shape and body proportions are fitted to the person; the skin and the hair come from the
+  photo, and the user can change the hair for one from a CC0 catalogue.
+- **Known limits of the likeness.** Long beards are part of the skin, without volume; ponytails and hair hidden behind
+  the head are guessed; hard shadows stay in the skin; coloured light and reflections on glasses can shift the
+  skin tone.
 - **It has a face**: fitted face modifiers plus the 52 ARKit-named expression morph targets, so it can be animated.
 - **Runs entirely in a browser or Electron** on an ordinary PC, and on phones where possible: WASM, WebGL or WebGPU,
   Web Workers. No Python at runtime (Python is used only at build time to bake the Anny assets).
@@ -91,15 +104,14 @@ yourself, copy the files and pass `assetUrls` (same bytes, same hashes).
 | Module                     | What it is                                                     |
 | -------------------------- | -------------------------------------------------------------- |
 | `@eskais/character`        | `createScanEngine()`, `scanCharacter()`: photos → event stream |
-| `@eskais/character/three`  | `styleCharacter(scene)`: the toon materials for a character    |
 | `@eskais/character/motion` | later: rig, glTF clips, retargeting                            |
 | `@eskais/character/react`  | `useCharacterScan(engine)`: maps scan events to props          |
 
 ## Privacy rules (hard constraints)
 
 1. Photos are processed in memory, in a worker, and discarded; bitmaps are closed as soon as a stage is done.
-2. The output is only the character: parameters, colours, hair choice and GLB. No pixels, crops or landmarks of
-   the photo are kept in the result. During a scan the host page receives normalised landmarks and a person mask of
+2. The output is only the character: parameters, colours, hair and GLB. It carries a skin texture and the glasses
+   from the photo, on the device; the photo itself, its background and its landmarks are not kept. During a scan the host page receives normalised landmarks and a person mask of
    at most 256 px (confidence only, no colour) for its transitions.
 3. No logging of image data.
 4. No network calls except fetching model and asset files from pinned URLs, checked by SHA-256.
@@ -117,10 +129,10 @@ bun run fetch:models    # once: the pinned MediaPipe models into .cache/models (
 bun run scan:photo -- --face path/to/face.jpg --body path/to/body.jpg --height 175
 ```
 
-- `--face` is required; `--body` (front, A-pose, fitted clothes), `--height` (cm) and `--stylize` (0–1) are optional.
+- `--face` is required; `--body` (front, A-pose, fitted clothes), and `--height` (cm) are optional.
 - The engine runs in headless Chrome on this machine with every network request outside the local files aborted;
   the photo is read into memory and never copied or written.
-- Output goes to `.local/scans/<time>/`, which git ignores: a GLB and a front and side render per style, and
+- Output goes to `.local/scans/<time>/`, which git ignores: the GLB, a front and a side render, and
   `character.json` (fitted parameters, colours, hair). Delete the folder when you're done.
 - The demo page (`bun run demo`) does the same in a browser tab with file inputs.
 
@@ -129,7 +141,7 @@ the synthetic generator did not produce.
 
 ## Status
 
-0.1: early. The API can change between minor versions. How it was built and measured:
+0.2: early. The API can change between minor versions. How it was built and measured:
 [`docs/spike-report.md`](https://github.com/p-otero/eskais-character/blob/main/docs/spike-report.md).
 
 ## Licence

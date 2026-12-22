@@ -17,10 +17,13 @@ import {
   sparseTarget,
   type Json,
 } from "./glb-builder.ts"
-import { clipRig } from "./arm-room.ts"
-import { buildClip, type ClipId } from "./clips.ts"
-import { buildCharacter, neutralLook, type CharacterColors, type CharacterLook } from "./character.ts"
-import type { HairStyle } from "./hair.ts"
+import type { ClipId } from "./clips.ts"
+import { buildCharacter, type CharacterColors } from "./character.ts"
+import { writeClips } from "./glb-clips.ts"
+import { writeMaterials } from "./glb-materials.ts"
+import type { HairProportions, HairStyle } from "./hair.ts"
+import { buildLikeCharacter, type LikeCharacterInput } from "./like-character.ts"
+import type { OutfitId } from "./outfit.ts"
 
 export { computeNormals, srgbToLinear, type Rgb } from "./color-space.ts"
 export type { CharacterColors } from "./character.ts"
@@ -33,13 +36,16 @@ export interface CharacterGlbInput {
   face: ArrayLike<number>
   colors: CharacterColors
   hair: HairStyle
-  /** Style, stylisation and outfit; defaults to the neutral look (no stylisation, no outfit). */
-  look?: CharacterLook
+  hairProportions?: HairProportions
+  /** Defaults to "none", the fitted body. */
+  outfit?: OutfitId
   /**
    * A small file for demos: only these targets, quantized positions and normals, and byte targets scaled per target
    * (see `extras.targetScales`). Off by default: the engine's own exports keep every target at full precision.
    */
   compact?: CompactOptions
+  /** The photo's own shape, textures and hair; without it the character is built from the parameters alone. */
+  wear?: Pick<LikeCharacterInput, "likeness" | "textures" | "photoHair">
   /** Animation clips to include (demo assets); none by default. */
   clips?: readonly ClipId[]
   mode: "base" | "character"
@@ -87,8 +93,9 @@ export function morphWeights(
 }
 
 /** The compact target set: chosen body, face and expression targets as scaled byte deltas, sparse where they move. */
-function compactTargets(builder: GlbBuilder, model: AnnyModel, options: CompactOptions) {
-  const vertexCount = model.vertexCount
+function compactTargets(builder: GlbBuilder, model: AnnyModel, copies: Uint16Array, options: CompactOptions) {
+  const vertexCount = model.vertexCount + copies.length
+  const { subset, extend } = headTargets(model, copies)
   const targets: Json[] = []
   const names: string[] = []
   const scales: number[] = []
@@ -100,26 +107,22 @@ function compactTargets(builder: GlbBuilder, model: AnnyModel, options: CompactO
     scales.push(scale)
   }
   for (let k = 0; k < Math.min(options.bodyTargets, model.bodyRank); k++) {
-    const base = k * vertexCount * 3
+    const deltas = bodyDeltas(model, k, copies)
     add(
       `body.pc${String(k).padStart(2, "0")}`,
       Array.from({ length: vertexCount }, (_, vertex) => ({
         vertex,
-        delta: [0, 1, 2].map((axis) => model.bodyBasisVertices[base + vertex * 3 + axis] ?? 0) as [
-          number,
-          number,
-          number,
-        ],
+        delta: [0, 1, 2].map((axis) => deltas[vertex * 3 + axis] ?? 0) as [number, number, number],
       })),
     )
   }
-  const subset = model.headSubset
-  const subsetStride = subset.length * 3
-  const headEntries = (block: Float32Array, target: number) =>
-    Array.from(subset, (vertex, local) => ({
+  const headEntries = (block: Float32Array, target: number) => {
+    const deltas = extend(block, target)
+    return Array.from(subset, (vertex, local) => ({
       vertex,
-      delta: [0, 1, 2].map((axis) => block[target * subsetStride + local * 3 + axis] ?? 0) as [number, number, number],
+      delta: [0, 1, 2].map((axis) => deltas[local * 3 + axis] ?? 0) as [number, number, number],
     }))
+  }
   for (const label of options.faceModifiers) {
     const index = model.faceModifierLabels.indexOf(label)
     if (index < 0) throw new Error(`No face modifier "${label}".`)
@@ -134,21 +137,61 @@ function compactTargets(builder: GlbBuilder, model: AnnyModel, options: CompactO
   return { targets, names, scales: Float32Array.from(scales) }
 }
 
+/** Per-vertex data followed by its copies along the texture's seams. */
+function withCopies(data: Uint8Array, size: number, copies: Uint16Array): Uint8Array {
+  const out = new Uint8Array(data.length + copies.length * size)
+  out.set(data)
+  copies.forEach((v, index) => out.set(data.subarray(v * size, (v + 1) * size), data.length + index * size))
+  return out
+}
+
+function bodyDeltas(model: AnnyModel, target: number, copies: Uint16Array): Float32Array {
+  const stride = model.vertexCount * 3
+  const own = model.bodyBasisVertices.subarray(target * stride, (target + 1) * stride)
+  const out = new Float32Array(stride + copies.length * 3)
+  out.set(own)
+  copies.forEach((v, index) => out.set(own.subarray(v * 3, v * 3 + 3), stride + index * 3))
+  return out
+}
+
+/** The head's subset with the copies of its vertices, and its deltas to match. */
+function headTargets(model: AnnyModel, copies: Uint16Array) {
+  const place = new Map(Array.from(model.headSubset, (v, local) => [v, local] as const))
+  const copied = Array.from(copies, (v, index) => ({ v: model.vertexCount + index, local: place.get(v) })).filter(
+    (entry): entry is { v: number; local: number } => entry.local !== undefined,
+  )
+  const subset = Uint16Array.from([...model.headSubset, ...copied.map(({ v }) => v)])
+  const stride = model.headSubset.length * 3
+  return {
+    subset,
+    extend(block: Float32Array, target: number): Float32Array {
+      const own = block.subarray(target * stride, (target + 1) * stride)
+      const out = new Float32Array(subset.length * 3)
+      out.set(own)
+      copied.forEach(({ local }, index) => out.set(own.subarray(local * 3, local * 3 + 3), stride + index * 3))
+      return out
+    },
+  }
+}
+
 export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
   const { model, mode } = input
-  const look = input.look ?? neutralLook
-  const vertexCount = model.vertexCount
   const targetNames = morphTargetNames(model)
-  const built = buildCharacter({ ...input, compact: input.compact !== undefined })
+  const built = input.wear ? buildLikeCharacter({ ...input, ...input.wear }) : buildCharacter(input)
   const weights =
-    mode === "character" ? morphWeights(model, input.body, built.face) : new Float32Array(targetNames.length)
+    mode === "character"
+      ? morphWeights(model, input.body, built.face, built.expression)
+      : new Float32Array(targetNames.length)
   const shape = { bones: built.bones }
   const [bodyMesh, ...extraMeshes] = built.meshes
   if (!bodyMesh) throw new Error("The character has no body.")
 
   // Anny keeps four influences per vertex; a slot whose weight rounded to 0 points at joint 0, as glTF recommends.
-  const bodyJoints = Uint8Array.from(model.skinJoints, (joint, slot) =>
-    (model.skinWeights[slot] ?? 0) > 0 ? joint : 0,
+  const copies = bodyMesh.copies ?? new Uint16Array()
+  const vertexCount = model.vertexCount + copies.length
+  const bodyWeights = withCopies(model.skinWeights, 4, copies)
+  const bodyJoints = withCopies(model.skinJoints, 4, copies).map((joint, slot) =>
+    (bodyWeights[slot] ?? 0) > 0 ? joint : 0,
   )
   const builder = new GlbBuilder()
   const bodyAttributes: Json = {
@@ -168,32 +211,32 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
       type: "VEC4",
     }),
     WEIGHTS_0: builder.accessor({
-      bufferView: builder.view(model.skinWeights, ARRAY_BUFFER),
+      bufferView: builder.view(bodyWeights, ARRAY_BUFFER),
       componentType: UNSIGNED_BYTE,
       normalized: true,
       count: vertexCount,
       type: "VEC4",
     }),
   }
+  if (bodyMesh.uvs) bodyAttributes["TEXCOORD_0"] = builder.vec2(bodyMesh.uvs)
   const compact = input.compact
   let targets: Json[] = []
   let names = targetNames
   let scales: Float32Array | undefined
   if (compact) {
-    ;({ targets, names, scales } = compactTargets(builder, model, compact))
-    // Positions stay float: a stylised head reaches past the ±1 m a normalized short can hold.
+    ;({ targets, names, scales } = compactTargets(builder, model, copies, compact))
+    // Positions stay float: a tall body reaches past the ±1 m a normalized short can hold.
   } else {
     for (let k = 0; k < model.bodyRank; k++)
-      targets.push({ POSITION: denseTarget(builder, model.bodyBasisVertices, k * vertexCount * 3, vertexCount) })
-    const subset = model.headSubset
+      targets.push({ POSITION: denseTarget(builder, bodyDeltas(model, k, copies), 0, vertexCount) })
+    const { subset, extend } = headTargets(model, copies)
     const subsetIndicesView = builder.view(new Uint16Array(subset))
-    const subsetStride = subset.length * 3
     for (let target = 0; target < model.faceModifierLabels.length * 2; target++)
       targets.push({
         POSITION: sparseTarget(
           builder,
-          model.faceModifiers,
-          target * subsetStride,
+          extend(model.faceModifiers, target),
+          0,
           subset.length,
           vertexCount,
           subsetIndicesView,
@@ -203,8 +246,8 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
       targets.push({
         POSITION: sparseTarget(
           builder,
-          model.facialActions,
-          target * subsetStride,
+          extend(model.facialActions, target),
+          0,
           subset.length,
           vertexCount,
           subsetIndicesView,
@@ -216,7 +259,6 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
     ? Float32Array.from(names, (name, index) => (fullWeights[targetNames.indexOf(name)] ?? 0) * (scales?.[index] ?? 1))
     : fullWeights
 
-  const roles = { body: 0, eyes: 1, hair: 2 } as const
   const meshes: Json[] = [
     {
       name: "body",
@@ -225,7 +267,7 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
       extras: { targetNames: names, ...(scales ? { targetScales: Array.from(scales) } : {}) },
     },
   ]
-  for (const mesh of extraMeshes) {
+  extraMeshes.forEach((mesh, index) => {
     const count = mesh.positions.length / 3
     meshes.push({
       name: mesh.name,
@@ -233,7 +275,8 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
         {
           attributes: {
             POSITION: builder.vec3(mesh.positions, ARRAY_BUFFER),
-            NORMAL: compact ? byteNormals(builder, mesh.normals) : builder.vec3(mesh.normals, ARRAY_BUFFER),
+            NORMAL:
+              compact || input.wear ? byteNormals(builder, mesh.normals) : builder.vec3(mesh.normals, ARRAY_BUFFER),
             COLOR_0: builder.accessor({
               bufferView: builder.view(colorBytes(mesh.colors, count), ARRAY_BUFFER),
               componentType: UNSIGNED_BYTE,
@@ -241,6 +284,7 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
               count,
               type: "VEC4",
             }),
+            ...(mesh.uvs ? { TEXCOORD_0: builder.shortUvs(mesh.uvs) } : {}),
             ...(mesh.skin
               ? {
                   JOINTS_0: builder.accessor({
@@ -260,11 +304,11 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
               : singleJointSkin(builder, mesh.joint ?? new Uint8Array(count))),
           },
           indices: builder.indices(mesh.indices),
-          material: roles[mesh.name],
+          material: index + 1,
         },
       ],
     })
-  }
+  })
 
   // Joints: one node per bone, rest pose with identity rotations, so a joint's translation is its head relative to
   // its parent's head and its inverse bind matrix is a translation by minus its head.
@@ -305,75 +349,16 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
   })
   nodes[0] = { name: "character", children: [jointBase] }
 
-  const styleExtras = (role: string) => ({ toon: true, shading: "toon", eskais: { role, style: look.style } })
-  const materials: Json[] = [
-    {
-      name: "skin",
-      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 },
-      extras: styleExtras("skin"),
-    },
-    {
-      name: "eyes",
-      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.3 },
-      extras: styleExtras("eyes"),
-    },
-    {
-      name: "hair",
-      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 },
-      doubleSided: true,
-      extras: { ...styleExtras("hair"), hairStyle: input.hair.id },
-    },
-  ]
+  const { materials, textures, images } = writeMaterials(builder, built.meshes, input.hair.id)
 
-  const clips = input.clips ?? []
-  const rig = clips.length > 0 ? clipRig(model, bodyMesh?.positions ?? [], built.bones) : null
-  const animations = (rig ? clips : []).map((id) => {
-    const clip = buildClip(id, rig!)
-    const times = builder.accessor({
-      bufferView: builder.view(new Float32Array(clip.times)),
-      componentType: FLOAT,
-      count: clip.times.length,
-      type: "SCALAR",
-      min: [clip.times[0] ?? 0],
-      max: [clip.times.at(-1) ?? 0],
-    })
-    const samplers: Json[] = []
-    const channels: Json[] = []
-    // A bone that holds still needs its first key only.
-    let firstTime: number | undefined
-    const constantTime = () =>
-      (firstTime ??= builder.accessor({
-        bufferView: builder.view(new Float32Array([0])),
-        componentType: FLOAT,
-        count: 1,
-        type: "SCALAR",
-        min: [0],
-        max: [0],
-      }))
-    for (const track of clip.tracks) {
-      const bone = model.boneLabels.indexOf(track.bone)
-      if (bone < 0) continue
-      const first = track.rotations[0] ?? []
-      const still = track.rotations.every((q) => q.every((value, k) => value === first[k]))
-      const rotations = still ? [first] : track.rotations
-      samplers.push({
-        input: still ? constantTime() : times,
-        output: builder.accessor({
-          bufferView: builder.view(new Float32Array(rotations.flat())),
-          componentType: FLOAT,
-          count: rotations.length,
-          type: "VEC4",
-        }),
-        interpolation: "LINEAR",
-      })
-      channels.push({ sampler: samplers.length - 1, target: { node: jointBase + bone, path: "rotation" } })
-    }
-    return { name: clip.name, samplers, channels }
-  })
+  const animations = writeClips(builder, model, input.clips ?? [], bodyMesh.positions, built.bones, jointBase)
 
   const json: Json = {
     asset: { version: "2.0", generator: "eskais-character" },
-    extensionsUsed: ["KHR_mesh_quantization"],
+    extensionsUsed: [
+      "KHR_mesh_quantization",
+      ...(materials.some((material) => material["extensions"]) ? ["KHR_materials_clearcoat"] : []),
+    ],
     extensionsRequired: ["KHR_mesh_quantization"],
     scene: 0,
     // Skinned meshes sit at the scene root: their parent transforms would not apply to them anyway.
@@ -381,6 +366,9 @@ export function writeCharacterGlb(input: CharacterGlbInput): CharacterGlb {
     nodes,
     meshes,
     materials,
+    ...(images.length > 0
+      ? { images, textures, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }] }
+      : {}),
     skins: [
       {
         name: "anny",

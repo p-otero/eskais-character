@@ -1,6 +1,8 @@
 // Colour sampling from the face photo, around MediaPipe face landmarks. Runs on the worker's in-memory pixels; only the
 // resulting colours (and a few hair-coverage numbers) leave this module.
 
+import type { PersonMask } from "./detect.ts"
+
 export interface RgbaImage {
   width: number
   height: number
@@ -102,25 +104,30 @@ export const faceIndex = {
   eyeRight: 263,
 } as const
 
-/** Distance in the a*b* plane only: shading darkens skin (L*) far more than it shifts its hue and chroma. */
-export function chromaDistance(a: Rgb, b: Rgb): number {
-  const la = toLab(a)
-  const lb = toLab(b)
-  return Math.hypot(la[1] - lb[1], la[2] - lb[2])
-}
-
-export const beardThreshold = 8
-
 export interface FaceColors {
   skin: Rgb
   eyes: Rgb
   brows: Rgb
-  hair: Rgb | null
-  beard: Rgb | null
-  /** How far the lower face's colour is from the skin's, in a*b*: what the beard decision thresholds. */
-  beardScore: number
-  /** Hair-shape numbers for the hair picker, in face heights (eyes to chin). */
-  hairShape: { coverage: number; crown: number; fall: number }
+  /** The lower face's colour: the beard's, when there is one. */
+  lowerFace: Rgb
+}
+
+/**
+ * The hair's colour under its mask, away from the soft edges where it mixes with the background. The lit strands only:
+ * the catalogue's own strand shade darkens it again.
+ */
+export function hairColor(image: RgbaImage, mask: PersonMask): Rgb | null {
+  const samples: Rgb[] = []
+  const step = Math.max(Math.round(Math.max(image.width, image.height) / 256), 1)
+  for (let y = 0; y < image.height; y += step)
+    for (let x = 0; x < image.width; x += step) {
+      const mx = Math.floor((x * mask.width) / image.width)
+      const my = Math.floor((y * mask.height) / image.height)
+      if ((mask.data[my * mask.width + mx] ?? 0) < 230) continue
+      const color = pixel(image, x, y)
+      if (color) samples.push(color)
+    }
+  return samples.length < 20 ? null : robustColor(samples, 0.5, 0.95)
 }
 
 export function sampleFaceColors(image: RgbaImage, landmarks: ArrayLike<number>): FaceColors {
@@ -132,9 +139,7 @@ export function sampleFaceColors(image: RgbaImage, landmarks: ArrayLike<number>)
     at(faceIndex.faceLeft)[0] - at(faceIndex.faceRight)[0],
     at(faceIndex.faceLeft)[1] - at(faceIndex.faceRight)[1],
   )
-  const eyeY = (at(faceIndex.eyeLeft)[1] + at(faceIndex.eyeRight)[1]) / 2
   const chin = at(faceIndex.chin)
-  const faceHeight = Math.max(chin[1] - eyeY, 1)
   const small = Math.round(faceWidth * 0.035)
 
   const skinSamples = [faceIndex.foreheadMid, ...faceIndex.cheeks].flatMap((index) => disk(image, at(index), small))
@@ -177,68 +182,11 @@ export function sampleFaceColors(image: RgbaImage, landmarks: ArrayLike<number>)
     .map(({ color }) => color)
   const brows = robustColor(browCore, 0.1, 0.9) ?? skin
 
-  // Background from the top corners; hair is what is neither background nor skin above the forehead.
-  const corner = Math.round(Math.min(image.width, image.height) * 0.03)
-  const background = robustColor(
-    [...disk(image, [corner, corner], corner), ...disk(image, [image.width - corner, corner], corner)],
-    0.1,
-    0.9,
-  ) ?? [255, 255, 255]
-  const isHairLike = (color: Rgb) => deltaE(color, background) > 12 && deltaE(color, skin) > 14
-  const top = at(faceIndex.foreheadTop)
-  const crownSamples: Rgb[] = []
-  let crownTotal = 0
-  for (let y = top[1] - faceHeight * 0.45; y < top[1] - faceHeight * 0.05; y += 1)
-    for (let x = top[0] - faceWidth * 0.25; x <= top[0] + faceWidth * 0.25; x += 2) {
-      const color = pixel(image, x, y)
-      if (!color) continue
-      crownTotal++
-      if (isHairLike(color)) crownSamples.push(color)
-    }
-  const coverage = crownTotal > 0 ? crownSamples.length / crownTotal : 0
-  const hair = coverage > 0.15 ? robustColor(crownSamples, 0.1, 0.9) : null
-
-  // Crown: how far hair-coloured pixels rise above the forehead's top landmark, in face heights.
-  let crown = 0
-  let fall = 0
-  if (hair) {
-    const near = (color: Rgb) => deltaE(color, hair) < 16
-    for (let y = Math.round(top[1]); y > 0; y--) {
-      let hits = 0
-      let count = 0
-      for (let x = top[0] - faceWidth * 0.1; x <= top[0] + faceWidth * 0.1; x += 1) {
-        const color = pixel(image, x, y)
-        if (!color) continue
-        count++
-        if (near(color)) hits++
-      }
-      if (count > 0 && hits / count > 0.5) crown = (top[1] - y) / faceHeight
-    }
-    // Fall: the lowest row where hair shows beside the face, below the eyes.
-    for (const side of [-1, 1]) {
-      const edge = at(side < 0 ? faceIndex.faceLeft : faceIndex.faceRight)
-      for (let y = Math.round(eyeY); y < image.height; y++) {
-        let hits = 0
-        let count = 0
-        for (let k = 0.02; k <= 0.3; k += 0.02) {
-          const color = pixel(image, edge[0] + side * k * faceWidth, y)
-          if (!color) continue
-          count++
-          if (near(color)) hits++
-        }
-        if (count > 0 && hits / count > 0.3) fall = Math.max(fall, (y - eyeY) / faceHeight)
-      }
-    }
-  }
-
   const lowerLip = at(faceIndex.lowerLip)
   const beardSamples = [
     ...disk(image, [(lowerLip[0] + chin[0]) / 2, (lowerLip[1] + chin[1]) / 2], small),
     ...faceIndex.jaw.flatMap((index) => disk(image, at(index), small)),
   ]
   const lowerFace = robustColor(beardSamples) ?? skin
-  const beardScore = chromaDistance(lowerFace, skin)
-  const beard = beardScore > beardThreshold && luminance(lowerFace) < luminance(skin) ? lowerFace : null
-
-  return { skin, eyes, brows, hair, beard, beardScore, hairShape: { coverage, crown, fall } }
+  return { skin, eyes, brows, lowerFace }
 }

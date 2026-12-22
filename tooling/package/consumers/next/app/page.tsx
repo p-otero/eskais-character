@@ -19,8 +19,8 @@ export default function Page() {
         if (event.type === "done") done = event
       }
       log.push(`events ${types.length} last ${types.at(-1)} glb ${done?.character.glb.byteLength ?? 0}`)
-      const restyled = done && (await engine.restyle(done.character, { style: "clay" }))
-      log.push(`restyle ${restyled?.look.style}`)
+      const restyled = done && (await engine.restyle(done.character, { outfit: "hoodie" }))
+      log.push(`restyle ${restyled?.look.outfit}`)
       setText("DONE " + log.join(" | "))
     })().catch((e) => setText("FAIL " + String(e)))
     return () => engine.dispose()

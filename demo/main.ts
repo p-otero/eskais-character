@@ -2,10 +2,9 @@
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
-import sampleBody from "../fixtures/synthetic/s000-body.png?url"
-import sampleFace from "../fixtures/synthetic/s000-face.png?url"
-import { createScanEngine, type Character, type ScanEvent, type StyleId } from "../src/scan/index.ts"
-import { styleCharacter } from "../src/three/index.ts"
+import sampleBody from "../fixtures/synthetic/s002-body.png?url"
+import sampleFace from "../fixtures/synthetic/s002-face.png?url"
+import { createScanEngine, type BodyType, type Character, type Hex, type ScanEvent } from "../src/scan/index.ts"
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id)
@@ -51,8 +50,6 @@ async function showGlb(glb: Uint8Array) {
   gltf.scene.traverse((object) => {
     if (object instanceof THREE.Mesh && object.morphTargetInfluences) morphed = object
   })
-  // The style the GLB was exported with, from its materials' extras.
-  styleCharacter(gltf.scene)
   scene.add(gltf.scene)
   // Frame the whole character: the skinned meshes' bounds come from their rest pose.
   const box = new THREE.Box3().setFromObject(gltf.scene)
@@ -96,6 +93,12 @@ element("sample").addEventListener("click", async () => {
   preview("bodyPreview", body)
 })
 
+function offer(id: string, options: readonly { id: string; label: string }[], chosen: string) {
+  const select = element<HTMLSelectElement>(id)
+  select.replaceChildren(...options.map((option) => new Option(option.label, option.id)))
+  select.value = chosen
+}
+
 function handle(event: ScanEvent) {
   if (event.type === "stage" && event.ms !== undefined) log.textContent += `${event.stage}: ${event.ms.toFixed(0)} ms\n`
   if (event.type === "landmarks")
@@ -113,7 +116,10 @@ function handle(event: ScanEvent) {
   if (event.type === "done") {
     current = event.character
     void showGlb(event.character.glb.slice())
-    const { colors } = event.character
+    const { colors, hair, body: shape } = event.character
+    offer("hair", hair.options, hair.id)
+    offer("bodyType", shape.options, shape.type)
+    element<HTMLInputElement>("skin").value = colors.skin
     element("swatches").replaceChildren(
       ...[colors.skin, colors.eyes, colors.hair, colors.brows, colors.beard].flatMap((color) => {
         if (!color) return []
@@ -123,7 +129,7 @@ function handle(event: ScanEvent) {
         return [swatch]
       }),
     )
-    log.textContent += `hair: ${event.character.hair.id}\n${JSON.stringify(event.character.params.phenotype, null, 1)}\n`
+    log.textContent += `hair: ${hair.id}\n${JSON.stringify(event.character.params.phenotype, null, 1)}\n`
   }
 }
 
@@ -141,11 +147,11 @@ let current: Character | undefined
 async function restyle() {
   if (!current) return
   current = await engine.restyle(current, {
-    style: element<HTMLSelectElement>("style").value as StyleId,
-    stylize: Number(element<HTMLInputElement>("stylize").value),
     outfit: element<HTMLSelectElement>("outfit").value as "casual" | "hoodie",
     hair: element<HTMLSelectElement>("hair").value,
+    body: element<HTMLSelectElement>("bodyType").value as BodyType,
+    colors: { skin: element<HTMLInputElement>("skin").value as Hex },
   })
   await showGlb(current.glb.slice())
 }
-for (const id of ["style", "stylize", "outfit", "hair"]) element(id).addEventListener("change", () => void restyle())
+for (const id of ["outfit", "hair", "bodyType", "skin"]) element(id).addEventListener("change", () => void restyle())

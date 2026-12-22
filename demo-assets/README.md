@@ -1,13 +1,13 @@
 # Demo assets
 
-A synthetic person (fixture `s001`, rendered by `tooling/synth`; no real person) scanned by the engine, for the UI
+A synthetic person (fixture `s002`, rendered by `tooling/synth`; no real person) scanned by the engine, for the UI
 library's `ModelScan` / `ModelViewer` docs. CC0 (see `LICENSE.md`). Regenerate with
-`bun tooling/demo-assets/export.ts --subject=s001`.
+`bun tooling/demo-assets/export.ts --subject=s002`.
 
 | File                               | What it is                                                                          |
 | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `character-soft-toon.glb`          | The scanned character, soft toon style, 999,552 bytes (534,920 gzip)                |
-| `character-cel-outline.glb`        | The same character, cel style with outline, 999,540 bytes                           |
+| `character.glb`                    | The scanned character, 3,045,680 bytes (1,407,438 gzip)                             |
+| `character-restyled.glb`           | The same character with a hoodie and a ponytail, 1,392,852 bytes                    |
 | `photo-face.png`, `photo-body.png` | The synthetic photos the scan used                                                  |
 | `scan-replay.json`                 | The scan's event stream (landmarks, stages, progress weights, done) with timestamps |
 | `manifest.json`                    | Generator manifest of the photos (the repo's image guard re-renders them)           |
@@ -27,8 +27,7 @@ library's `ModelScan` / `ModelViewer` docs. CC0 (see `LICENSE.md`). Regenerate w
   back down). Both start and end on the same relaxed stance with the arms down, so loop either or crossfade between
   them. With no animation playing the skeleton is in its A-pose: show `idle` paused at 0 instead. 104-joint skeleton (Anny's
   rig), rest A-pose.
-- Materials carry the style in `extras.eskais` (`role`, `style` preset). `styleCharacter(scene)` from
-  `@eskais/character/three` builds the toon materials and outline; the plain glTF materials work too.
+- Materials are plain glTF physically based ones, with the skin, eyes and hair as textures.
 
 ## Replaying the scan
 

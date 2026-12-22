@@ -3,8 +3,6 @@ import { bodyCoefficients, evaluateShape, neutralPhenotype } from "../../src/mod
 import { buildCharacter, type CharacterColors } from "../../src/model/character.ts"
 import { buildClip, clipIds } from "../../src/model/clips.ts"
 import { hairStyle } from "../../src/model/hair.ts"
-import { rampLevel, styleColor, stylePresets, styleIds } from "../../src/model/style.ts"
-import { headScaler, stylizeFace } from "../../src/model/stylize.ts"
 import { loadAnny } from "../load-anny.ts"
 
 const colors: CharacterColors = {
@@ -14,45 +12,6 @@ const colors: CharacterColors = {
   brows: [50, 32, 20],
   beard: null,
 }
-
-describe("styles", () => {
-  it("ramps are monotonic in light and bounded", () => {
-    for (const id of styleIds) {
-      let previous = -1
-      for (let x = 0; x <= 1.0001; x += 0.01) {
-        const level = rampLevel(stylePresets[id], x)
-        expect(level).toBeGreaterThanOrEqual(previous - 1e-9)
-        expect(level).toBeLessThanOrEqual(1)
-        previous = level
-      }
-    }
-  })
-  it("clay greys and tints; the others keep hue", () => {
-    const red = [0.6, 0.1, 0.1]
-    const clay = styleColor(stylePresets.clay, red)
-    expect(clay[0] - clay[2]).toBeLessThan(red[0]! - red[2]!)
-    expect(styleColor(stylePresets["soft-toon"], red)[0]).toBeGreaterThan(0.6)
-  })
-})
-
-describe("stylize", () => {
-  const model = loadAnny()
-  it("is the identity at 0 and grows the head and eyes at 1", () => {
-    const { vertices, bones } = evaluateShape(model, { body: bodyCoefficients(model, neutralPhenotype) })
-    const none = headScaler(model, bones, 0)
-    expect(none(0.1, 0.9, 0.1)).toEqual([0.1, 0.9, 0.1])
-    const full = headScaler(model, bones, 1)
-    const head = model.boneLabels.indexOf("head")
-    const top = [bones[head * 3]!, bones[head * 3 + 1]! + 0.15, bones[head * 3 + 2]!] as const
-    expect(full(...top)[1]).toBeGreaterThan(top[1])
-    const foot = model.boneLabels.indexOf("foot.L")
-    expect(full(bones[foot * 3]!, bones[foot * 3 + 1]!, bones[foot * 3 + 2]!)[1]).toBe(bones[foot * 3 + 1]!)
-    void vertices
-    const face = stylizeFace(model, new Float32Array(model.faceModifierLabels.length).fill(0.9), 1)
-    expect(Math.max(...face)).toBeLessThanOrEqual(1)
-    expect(face[model.faceModifierLabels.indexOf("eye-scale")]).toBe(1)
-  })
-})
 
 describe("character", () => {
   const model = loadAnny()
@@ -65,11 +24,8 @@ describe("character", () => {
       hair: hairStyle("none"),
       mode: "character" as const,
     }
-    const plain = buildCharacter({ ...base, look: { style: stylePresets["soft-toon"], stylize: 0, outfit: "none" } })
-    const dressed = buildCharacter({
-      ...base,
-      look: { style: stylePresets["soft-toon"], stylize: 0, outfit: "casual" },
-    })
+    const plain = buildCharacter(base)
+    const dressed = buildCharacter({ ...base, outfit: "casual" })
     const a = plain.meshes[0]!.positions
     const b = dressed.meshes[0]!.positions
     let moved = 0

@@ -4,76 +4,76 @@
   "count": 1,
   "subjects": [
     {
-      "id": "s001",
+      "id": "s002",
       "phenotype": {
-        "gender": 0.9300943191861735,
-        "age": 0.6786846135463566,
-        "muscle": 0.39951996682211754,
-        "weight": 0.15583786428906024,
-        "height": 0.41111832328606396,
-        "proportions": 0.34189243058208374
+        "gender": 0.3984353045467287,
+        "age": 0.7077426154259592,
+        "muscle": 0.18357375455088915,
+        "weight": 0.7890621252823622,
+        "height": 0.32715399442240595,
+        "proportions": 0.8531966289272532
       },
       "face": {
-        "head-scale-horiz": 0,
-        "head-scale-vert": 0.038,
-        "head-fat": 0.37,
-        "head-age": 0,
-        "head-angle": -0.403,
-        "forehead-scale-vert": 0.473,
-        "forehead-temple": -0.428,
+        "head-scale-horiz": -0.087,
+        "head-scale-vert": 0,
+        "head-fat": -0.306,
+        "head-age": 0.315,
+        "head-angle": 0,
+        "forehead-scale-vert": -0.35,
+        "forehead-temple": 0,
         "eyebrows-trans-up": 0,
-        "eyebrows-angle-up": -0.21,
-        "eye-scale": -0.43,
-        "eye-trans-up": -0.239,
-        "eye-trans-out": 0,
+        "eyebrows-angle-up": -0.208,
+        "eye-scale": 0.446,
+        "eye-trans-up": 0,
+        "eye-trans-out": -0.174,
         "eye-height2": 0,
-        "eye-corner1-up": 0.01,
-        "eye-epicanthus": -0.346,
+        "eye-corner1-up": 0.508,
+        "eye-epicanthus": 0.082,
         "cheek-bones": 0,
-        "cheek-volume": 0.59,
+        "cheek-volume": -0.516,
         "nose-scale-horiz": 0,
-        "nose-scale-vert": 0,
-        "nose-scale-depth": -0.38,
-        "nose-trans-up": 0.581,
-        "nose-point-width": 0.265,
-        "nose-nostrils-width": 0,
-        "mouth-scale-horiz": -0.299,
-        "mouth-scale-vert": 0,
-        "mouth-trans-up": 0,
-        "mouth-lowerlip-height": 0,
-        "mouth-upperlip-height": -0.484,
-        "chin-width": -0.11,
-        "chin-height": -0.255,
-        "chin-prominent": 0,
-        "chin-jaw-drop": 0.491
+        "nose-scale-vert": 0.253,
+        "nose-scale-depth": 0.17,
+        "nose-trans-up": 0.055,
+        "nose-point-width": 0,
+        "nose-nostrils-width": -0.468,
+        "mouth-scale-horiz": 0.217,
+        "mouth-scale-vert": 0.034,
+        "mouth-trans-up": 0.333,
+        "mouth-lowerlip-height": -0.5,
+        "mouth-upperlip-height": 0,
+        "chin-width": 0,
+        "chin-height": 0.433,
+        "chin-prominent": -0.13,
+        "chin-jaw-drop": 0
       },
       "colors": {
-        "skin": [91, 57, 40],
-        "eyes": [88, 57, 39],
-        "hair": [143, 66, 38],
-        "brows": [114, 53, 30],
+        "skin": [170, 120, 87],
+        "eyes": [70, 105, 66],
+        "hair": [95, 56, 37],
+        "brows": [76, 45, 30],
         "beard": null
       },
-      "hair": "braid",
+      "hair": "fringe-bob",
       "light": {
-        "azimuth": -0.3401411708910018,
-        "elevation": 0.4818646122701466
+        "azimuth": -0.2627083659172058,
+        "elevation": 0.41220489302650093
       },
-      "background": [151, 154, 207]
+      "background": [184, 189, 161]
     }
   ],
   "images": [
     {
       "file": "photo-face.png",
       "kind": "face",
-      "subject": "s001",
-      "sha256": "eb9516738f98000bc8e5e676ae3688f075cf3f5da682320e9faa4ebea52a6186"
+      "subject": "s002",
+      "sha256": "c33e4e985b6b5c8c0154b5d18576bd3fc68a09e2bd37320e80d8c1261d30b6f7"
     },
     {
       "file": "photo-body.png",
       "kind": "body",
-      "subject": "s001",
-      "sha256": "af89896bf3a3811ab263c6d5d46681e5b6985f838f876769aad1e88413ed2ffe"
+      "subject": "s002",
+      "sha256": "712a19622e08c40e8866c8e9efd5ad95f920b3858fb7937fa779fabb74e16073"
     }
   ]
 }

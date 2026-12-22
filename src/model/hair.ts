@@ -8,6 +8,16 @@ import { Region, type HeadFrame } from "./regions.ts"
 export type HairLength = "none" | "buzz" | "short" | "medium" | "long"
 export type HairShape = "none" | "painted" | "straight" | "wavy" | "updo" | "braid" | "afro"
 
+/** How a style is stretched to fit a person; 1 and 1 is the style as made. */
+export interface HairProportions {
+  /** How far it stands off the head. */
+  volume: number
+  /** How far it falls below the eyes. */
+  length: number
+}
+
+export const neutralHairProportions: HairProportions = { volume: 1, length: 1 }
+
 export interface HairStyle {
   id: string
   label: string
@@ -161,6 +171,7 @@ export interface HairMesh {
 export interface HairOptions {
   /** Repeats every triangle with the opposite winding, for renderers that cull back faces (hair cards are thin). */
   doubleSided?: boolean
+  proportions?: HairProportions
 }
 
 /** The style's fitted CC0 mesh on these vertices (any Anny rest shape: fitted, stylised or dressed). */
@@ -176,6 +187,10 @@ export function fitHair(
     const [a, b, template] = asset.manifest.scale[axis]
     return Math.abs((vertices[a * 3 + k] ?? 0) - (vertices[b * 3 + k] ?? 0)) / template
   })
+  const { volume, length } = options.proportions ?? neutralHairProportions
+  // The head's height reference runs from the crown to the chin: hair below its middle is what length stretches.
+  const [top, bottom] = asset.manifest.scale.y
+  const middle = ((vertices[top * 3 + 1] ?? 0) + (vertices[bottom * 3 + 1] ?? 0)) / 2
   const count = style.shade.length
   const copies = options.doubleSided ? 2 : 1
   const positions = new Float32Array(count * 3 * copies)
@@ -197,7 +212,10 @@ export function fitHair(
     }
     for (let axis = 0; axis < 3; axis++)
       positions[v * 3 + axis] =
-        (positions[v * 3 + axis] ?? 0) + (style.offsets[v * 3 + axis] ?? 0) * style.offsetStep * (scale[axis] ?? 1)
+        (positions[v * 3 + axis] ?? 0) +
+        (style.offsets[v * 3 + axis] ?? 0) * style.offsetStep * (scale[axis] ?? 1) * volume
+    const y = positions[v * 3 + 1] ?? 0
+    if (y < middle) positions[v * 3 + 1] = middle + (y - middle) * length
     shade[v] = (style.shade[v] ?? 255) / 255
   }
   const triangles = style.triangles.length / 3
